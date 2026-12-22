@@ -256,7 +256,7 @@ function MapWorkspace({
   const placesLib = useMapsLibrary('places');
   const loadingStatus = useApiLoadingStatus();
 
-  const [locations, setLocations] = useState<Record<number, ResolvedLocation>>(() =>
+  const [cachedLocations, setCachedLocations] = useState<Record<number, ResolvedLocation>>(() =>
     loadCachedLocations()
   );
   const [notFoundIds, setNotFoundIds] = useState<Record<number, boolean>>({});
@@ -265,13 +265,30 @@ function MapWorkspace({
   const [batchProgress, setBatchProgress] = useState({ done: 0, total: 0 });
   const [errorMsg, setErrorMsg] = useState('');
 
+  // Merge pre-seeded coordinates from bundled federal parks without spending Places quota
+  const locations = useMemo(() => {
+    const merged: Record<number, ResolvedLocation> = { ...cachedLocations };
+    parks.forEach((p) => {
+      if (!merged[p.id] && typeof p.lat === 'number' && typeof p.lng === 'number') {
+        merged[p.id] = {
+          lat: p.lat,
+          lng: p.lng,
+          placeId: '',
+          formattedAddress: `${p.name}, ${p.state}`,
+          cachedAt: Date.now(),
+        };
+      }
+    });
+    return merged;
+  }, [cachedLocations, parks]);
+
   const cancelBatchRef = useRef(false);
   const locationsRef = useRef<Record<number, ResolvedLocation>>(locations);
   locationsRef.current = locations;
 
   useEffect(() => {
-    saveCachedLocations(locations);
-  }, [locations]);
+    saveCachedLocations(cachedLocations);
+  }, [cachedLocations]);
 
   const lookupPark = useCallback(
     async (park: Park): Promise<ResolvedLocation | null> => {
@@ -301,7 +318,7 @@ function MapWorkspace({
         cachedAt: Date.now(),
       };
 
-      setLocations((prev) => ({ ...prev, [park.id]: resolved }));
+      setCachedLocations((prev) => ({ ...prev, [park.id]: resolved }));
       return resolved;
     },
     [placesLib]
@@ -639,10 +656,10 @@ function MapWorkspace({
           ) : (
             <GoogleMap
               defaultBounds={{
-                north: 38.2,
+                north: 39.2,
                 south: 33.2,
                 east: -75.2,
-                west: -82.6,
+                west: -84.0,
               }}
               mapId="DEMO_MAP_ID"
               internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}

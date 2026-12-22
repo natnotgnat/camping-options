@@ -61,7 +61,7 @@ interface FindSpotViewProps {
   dark: boolean;
 }
 
-const DRIVE_OPTIONS = [1, 2, 3, 4];
+const DRIVE_OPTIONS = [1, 2, 3, 4, 5];
 const ALL_ACTIVITIES = Object.keys(ACTIVITY_META) as ActivityKey[];
 
 function MatchCard({
@@ -445,7 +445,7 @@ export function FindSpotView({
       nights: 2,
       month: new Date().getMonth(),
       activities: [],
-      maxDrive: 4,
+      maxDrive: 5,
       activeRigId: 'any',
       hideClosed: false,
     });
@@ -456,7 +456,7 @@ export function FindSpotView({
   const windowLabel = getTripWindowLabel(query);
   const activeFilterCount =
     query.activities.length +
-    (query.maxDrive < 4 ? 1 : 0) +
+    (query.maxDrive < 5 ? 1 : 0) +
     (query.activeRigId !== 'any' ? 1 : 0) +
     (query.hideClosed ? 1 : 0);
 
@@ -664,7 +664,7 @@ export function FindSpotView({
           {/* Drive Time */}
           <div className="space-y-2">
             <span className="block text-xs font-semibold text-ink">2. Max drive from Durham</span>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-5 gap-1.5">
               {DRIVE_OPTIONS.map((hrs) => (
                 <button
                   key={hrs}
@@ -998,13 +998,13 @@ export function FindSpotView({
                   Try expanding your drive radius, relaxing rig requirements, or checking the outside-limits list below.
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  {query.maxDrive < 4 && (
+                  {query.maxDrive < 5 && (
                     <button
                       type="button"
-                      onClick={() => onQueryChange({ ...query, maxDrive: 4 })}
+                      onClick={() => onQueryChange({ ...query, maxDrive: 5 })}
                       className="rounded-lg bg-ink px-3.5 py-2 text-xs font-medium text-surface hover:opacity-90 cursor-pointer"
                     >
-                      Expand to ≤ 4h
+                      Expand to ≤ 5h
                     </button>
                   )}
                   {query.activities.length > 0 && (

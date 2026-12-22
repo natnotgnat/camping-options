@@ -9,7 +9,54 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const FACILITY_ID_RE = /^\d{1,12}$/;
 const ALLOWED_CAMPFLARE_HOSTS = new Set(['campflare.com', 'api.campflare.com']);
+const ALLOWED_RIDB_STATES = new Set(['NC', 'VA', 'SC', 'TN', 'WV', 'GA']);
+const RIDB_BASE_URL = 'https://ridb.recreation.gov/api/v1';
+const DURHAM_LAT = 35.994;
+const DURHAM_LNG = -78.8986;
+
+function stripHtmlPlain(input: unknown): string {
+  if (typeof input !== 'string') return '';
+  return input
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function haversineMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 3958.8;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function extractActivityKeys(text: string): string[] {
+  const lower = text.toLowerCase();
+  const found = new Set<string>();
+  if (/\bhik|\btrail\b/.test(lower)) found.add('hike');
+  if (/\bswim|\bbeach\b/.test(lower)) found.add('swim');
+  if (/\bfish|\bangl/.test(lower)) found.add('fish');
+  if (/\bkayak|\bcanoe|\bpaddl/.test(lower)) found.add('kayak');
+  if (/\bboat|\bramp\b|\blunch\b|\bmarina\b/.test(lower)) found.add('boat');
+  if (/\bbik|\bcycl/.test(lower)) found.add('bike');
+  if (/\bocean|\bcoast|\bdune|\bbeach\b/.test(lower)) found.add('beach');
+  if (/\bbird|\bwildlif/.test(lower)) found.add('bird');
+  if (/\bwaterfall|\bcascade/.test(lower)) found.add('waterfall');
+  if (/\bhorse|\bequest|\bbridle/.test(lower)) found.add('horse');
+  if (/\btrout\b/.test(lower)) found.add('trout');
+  return [...found];
+}
 
 interface SearchParkInput {
   id: number;
@@ -214,6 +261,214 @@ async function start() {
       nights,
       results,
     });
+  });
+
+  // --- Recreation.gov RIDB Discovery Proxy (server-side API key only) ---
+  app.get('/api/ridb/status', (_req, res) => {
+    const configured = Boolean(process.env.RIDB_API_KEY?.trim());
+    res.json({ configured });
+  });
+
+  app.get('/api/ridb/facilities', async (req, res) => {
+    const apiKey = process.env.RIDB_API_KEY?.trim();
+    if (!apiKey) {
+      res.json({ configured: false, facilities: [] });
+      return;
+    }
+
+    const rawState = String(req.query.state || 'NC').toUpperCase();
+    if (!ALLOWED_RIDB_STATES.has(rawState)) {
+      res.status(400).json({ error: 'state must be NC, VA, SC, TN, WV, or GA.' });
+      return;
+    }
+
+    const rawQuery = typeof req.query.query === 'string' ? req.query.query.trim().slice(0, 80) : '';
+    const maxMilesRaw = Number(req.query.maxMiles ?? 260);
+    const maxMiles = Number.isFinite(maxMilesRaw)
+      ? Math.min(Math.max(Math.round(maxMilesRaw), 10), 320)
+      : 260;
+
+    try {
+      const url = new URL(`${RIDB_BASE_URL}/facilities`);
+      url.searchParams.set('state', rawState);
+      url.searchParams.set('limit', '50');
+      url.searchParams.set('full', 'false');
+      if (rawQuery) url.searchParams.set('query', rawQuery);
+
+      const upstream = await fetch(url.toString(), {
+        headers: {
+          Accept: 'application/json',
+          apikey: apiKey,
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (!upstream.ok) {
+        res.status(upstream.status === 401 || upstream.status === 403 ? 502 : upstream.status).json({
+          error: `Recreation.gov returned HTTP ${upstream.status}. Check your RIDB_API_KEY.`,
+        });
+        return;
+      }
+
+      const payload = (await upstream.json()) as {
+        RECDATA?: Array<Record<string, unknown>>;
+      };
+
+      const rows = Array.isArray(payload.RECDATA) ? payload.RECDATA : [];
+      const mapped = rows
+        .map((row) => {
+          const facilityId = String(row.FacilityID || '').trim();
+          const lat = Number(row.FacilityLatitude);
+          const lng = Number(row.FacilityLongitude);
+          const rawName = stripHtmlPlain(row.FacilityName);
+          const name =
+            rawName && rawName === rawName.toUpperCase() && rawName.length > 4
+              ? rawName
+                  .toLowerCase()
+                  .replace(/\b([a-z])/g, (ch) => ch.toUpperCase())
+                  .replace(/\b(Sra|Sp|Ns|Nf|Usa|Usace|Ohv|Rv|Atv)\b/g, (m) => m.toUpperCase())
+              : rawName;
+          if (!FACILITY_ID_RE.test(facilityId) || !name || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+            return null;
+          }
+          const miles = haversineMiles(DURHAM_LAT, DURHAM_LNG, lat, lng);
+          if (miles > maxMiles) return null;
+          const estDriveHours = Math.max(0.2, Math.round(((miles * 1.22) / 52) * 10) / 10);
+          const rawDesc = stripHtmlPlain(row.FacilityDescription)
+            .replace(/^Overview\s+/, '')
+            .replace(/\s+Recreation\s+(?=[A-Z])/g, ' · ');
+          return {
+            facilityId,
+            name,
+            state: rawState,
+            lat,
+            lng,
+            milesFromDurham: Math.round(miles),
+            estDriveHours,
+            description: rawDesc.slice(0, 420),
+            phone: stripHtmlPlain(row.FacilityPhone) || undefined,
+            bookingUrl: `https://www.recreation.gov/camping/campgrounds/${encodeURIComponent(facilityId)}`,
+            reservable: Boolean(row.Reservable),
+          };
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null)
+        .sort((a, b) => {
+          if (a.reservable !== b.reservable) return a.reservable ? -1 : 1;
+          return a.milesFromDurham - b.milesFromDurham;
+        });
+
+      const facilities = mapped.some((f) => f.reservable)
+        ? mapped.filter((f) => f.reservable)
+        : mapped;
+
+      res.json({ configured: true, facilities });
+    } catch {
+      res.status(502).json({ error: 'Could not reach Recreation.gov right now. Please try again.' });
+    }
+  });
+
+  app.get('/api/ridb/facilities/:facilityId/summary', async (req, res) => {
+    const apiKey = process.env.RIDB_API_KEY?.trim();
+    if (!apiKey) {
+      res.status(503).json({ error: 'RIDB_API_KEY is not configured.' });
+      return;
+    }
+
+    const facilityId = String(req.params.facilityId || '').trim();
+    if (!FACILITY_ID_RE.test(facilityId)) {
+      res.status(400).json({ error: 'Invalid Recreation.gov facility ID.' });
+      return;
+    }
+
+    try {
+      const url = new URL(`${RIDB_BASE_URL}/facilities/${encodeURIComponent(facilityId)}/campsites`);
+      url.searchParams.set('limit', '50');
+
+      const upstream = await fetch(url.toString(), {
+        headers: {
+          Accept: 'application/json',
+          apikey: apiKey,
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (!upstream.ok) {
+        res.status(502).json({ error: `Recreation.gov returned HTTP ${upstream.status}.` });
+        return;
+      }
+
+      const payload = (await upstream.json()) as {
+        RECDATA?: Array<{
+          ATTRIBUTES?: Array<{ AttributeName?: string; AttributeValue?: string }>;
+          PERMITTEDEQUIPMENT?: Array<{ EquipmentName?: string; MaxLength?: number | string }>;
+          CampsiteType?: string;
+        }>;
+      };
+
+      const sites = Array.isArray(payload.RECDATA) ? payload.RECDATA : [];
+      let electricSites = 0;
+      let hasFullHookup = false;
+      let maxRvLength = 0;
+      const textChunks: string[] = [];
+
+      for (const site of sites) {
+        const attrs = Array.isArray(site.ATTRIBUTES) ? site.ATTRIBUTES : [];
+        let siteElec = false;
+        let siteWater = false;
+        let siteSewer = false;
+
+        for (const attr of attrs) {
+          const name = String(attr.AttributeName || '').toLowerCase();
+          const val = String(attr.AttributeValue || '').trim();
+          const valLower = val.toLowerCase();
+
+          if (name.includes('full hookup') && val && valLower !== '0' && valLower !== 'no' && valLower !== 'none' && valLower !== 'n/a') {
+            siteElec = true;
+            siteWater = true;
+            siteSewer = true;
+          }
+          if ((name === 'electricity hookup' || name.includes('electric hookup')) && val && valLower !== '0' && valLower !== 'no' && valLower !== 'none' && valLower !== 'n/a') {
+            siteElec = true;
+          }
+          if (name === 'water hookup' && val && valLower !== '0' && valLower !== 'no' && valLower !== 'none' && valLower !== 'n/a') {
+            siteWater = true;
+          }
+          if (name === 'sewer hookup' && val && valLower !== '0' && valLower !== 'no' && valLower !== 'none' && valLower !== 'n/a') {
+            siteSewer = true;
+          }
+          if (name.includes('max vehicle length')) {
+            const num = Number(val);
+            if (Number.isFinite(num) && num > maxRvLength && num <= 120) {
+              maxRvLength = Math.round(num);
+            }
+          }
+          if (val) textChunks.push(`${name} ${val}`);
+        }
+
+        const equip = Array.isArray(site.PERMITTEDEQUIPMENT) ? site.PERMITTEDEQUIPMENT : [];
+        for (const eq of equip) {
+          const maxLen = Number(eq.MaxLength);
+          if (Number.isFinite(maxLen) && maxLen > maxRvLength && maxLen <= 120) {
+            maxRvLength = Math.round(maxLen);
+          }
+        }
+
+        if (siteElec) electricSites += 1;
+        if (siteElec && siteWater && siteSewer) hasFullHookup = true;
+      }
+
+      res.json({
+        facilityId,
+        totalSampled: sites.length,
+        hasElectric: electricSites > 0,
+        hasFullHookup,
+        electricSites,
+        maxRvLength,
+        activities: extractActivityKeys(textChunks.join(' ')),
+      });
+    } catch {
+      res.status(502).json({ error: 'Unable to load campsite details from Recreation.gov.' });
+    }
   });
 
   const distPath = path.join(__dirname, 'dist');

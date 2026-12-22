@@ -10,8 +10,10 @@ import type {
   StateCode,
 } from '../types/park';
 import { ACTIVITY_META, DURHAM_HOME, MONTHS } from '../data/parks';
+import { RidbDiscoveryPanel } from './RidbDiscoveryPanel';
 
 interface AddParkModalProps {
+  existingParks: Park[];
   onClose: () => void;
   onAdd: (park: Park) => void;
 }
@@ -34,7 +36,8 @@ const REGION_OFFSET: Record<Region, number> = {
 
 const ALL_ACTIVITIES = Object.keys(ACTIVITY_META) as ActivityKey[];
 
-export function AddParkModal({ onClose, onAdd }: AddParkModalProps) {
+export function AddParkModal({ existingParks, onClose, onAdd }: AddParkModalProps) {
+  const [tab, setTab] = useState<'manual' | 'ridb'>('ridb');
   const [name, setName] = useState('');
   const [state, setState] = useState<StateCode>('NC');
   const [region, setRegion] = useState<Region>('Mountains');
@@ -118,23 +121,54 @@ export function AddParkModal({ onClose, onAdd }: AddParkModalProps) {
       >
         <div className="flex items-center justify-between border-b border-line-soft pb-3">
           <div>
-            <h2 id="add-park-title" className="text-lg font-semibold text-ink">
+            <h2 id="add-park-title" className="font-display text-xl font-semibold text-ink">
               Add campground
             </h2>
             <p className="text-xs text-muted">
-              Saved locally in your browser and included in all views.
+              Import federal parks from Recreation.gov or add any spot manually.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line text-muted hover:bg-subtle hover:text-ink cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted hover:bg-subtle hover:text-ink cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-line bg-canvas p-1 text-sm">
+          <button
+            type="button"
+            onClick={() => setTab('ridb')}
+            className={`h-9 rounded-md font-medium transition-colors cursor-pointer ${
+              tab === 'ridb'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-muted hover:text-ink'
+            }`}
+          >
+            Recreation.gov
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('manual')}
+            className={`h-9 rounded-md font-medium transition-colors cursor-pointer ${
+              tab === 'manual'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-muted hover:text-ink'
+            }`}
+          >
+            Add manually
+          </button>
+        </div>
+
+        {tab === 'ridb' ? (
+          <RidbDiscoveryPanel
+            existingParks={existingParks}
+            onAddPark={onAdd}
+          />
+        ) : (
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
             <label htmlFor="custom-name" className="block text-xs font-medium text-ink">
@@ -167,6 +201,9 @@ export function AddParkModal({ onClose, onAdd }: AddParkModalProps) {
                 <option value="NC">NC</option>
                 <option value="VA">VA</option>
                 <option value="SC">SC</option>
+                <option value="TN">TN</option>
+                <option value="WV">WV</option>
+                <option value="GA">GA</option>
               </select>
             </div>
             <div>
@@ -384,12 +421,13 @@ export function AddParkModal({ onClose, onAdd }: AddParkModalProps) {
             </button>
             <button
               type="submit"
-              className="h-9 rounded-lg bg-ink px-4 text-xs font-medium text-surface hover:opacity-90 cursor-pointer"
+              className="h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-forest-ink hover:opacity-90 cursor-pointer"
             >
               Save campground
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

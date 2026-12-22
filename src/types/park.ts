@@ -1,4 +1,4 @@
-export type StateCode = 'NC' | 'VA' | 'SC';
+export type StateCode = 'NC' | 'VA' | 'SC' | 'TN' | 'WV' | 'GA';
 
 export type Region =
   | 'Mountains'
@@ -56,6 +56,10 @@ export interface Park {
   isHome?: boolean;
   isCustom?: boolean;
   campflareFacilityId?: string;
+  ridbFacilityId?: string;
+  bookingUrl?: string;
+  lat?: number;
+  lng?: number;
 }
 
 export interface UserParkMeta {
@@ -133,4 +137,32 @@ export interface AvailabilityApiStatus {
   configured: boolean;
   baseUrlReady: boolean;
   provider: 'campflare';
+}
+
+export interface RidbStatus {
+  configured: boolean;
+}
+
+export interface RidbFacilitySummary {
+  facilityId: string;
+  name: string;
+  state: StateCode;
+  lat: number;
+  lng: number;
+  milesFromDurham: number;
+  estDriveHours: number;
+  description: string;
+  phone?: string;
+  bookingUrl: string;
+  reservable: boolean;
+}
+
+export interface RidbCampsiteSummary {
+  facilityId: string;
+  totalSampled: number;
+  hasElectric: boolean;
+  hasFullHookup: boolean;
+  electricSites: number;
+  maxRvLength: number;
+  activities: ActivityKey[];
 }

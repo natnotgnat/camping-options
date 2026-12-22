@@ -1,4 +1,5 @@
 import type { ActivityKey, Park } from '../types/park';
+import { FEDERAL_PARKS } from './federalParks';
 
 export const MONTHS = [
   'Jan',
@@ -808,6 +809,7 @@ export const PARKS: Park[] = [
     acts: ['beach', 'swim', 'fish', 'bike'],
     notes: 'Large oceanfront private RV resort in Myrtle Beach ~3h55–4h from Durham. Full hookups with dune-front rows, half-mile of beach, pools, lazy river, heavy family programming.',
   },
+  ...FEDERAL_PARKS,
 ];
 
 export const DURHAM_HOME = PARKS.find((p) => p.isHome)!;

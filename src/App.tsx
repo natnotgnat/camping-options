@@ -47,7 +47,7 @@ const DEFAULT_FILTERS: FilterState = {
   search: '',
   state: '',
   region: '',
-  maxDrive: 4,
+  maxDrive: 5,
   activity: '',
   hookup: '',
   type: '',
@@ -102,7 +102,7 @@ export function App() {
       nights: 2,
       month: new Date().getMonth(),
       activities: [],
-      maxDrive: 4,
+      maxDrive: 5,
       activeRigId: 'any',
       hideClosed: false,
     })
@@ -235,7 +235,7 @@ export function App() {
     if (filters.search.trim()) n++;
     if (filters.state) n++;
     if (filters.region) n++;
-    if (filters.maxDrive !== 4) n++;
+    if (filters.maxDrive !== 5) n++;
     if (filters.activity) n++;
     if (filters.hookup) n++;
     if (filters.type) n++;
@@ -446,7 +446,7 @@ export function App() {
                 : 'Climate matrix'}
             </h1>
             <p className="mt-0.5 text-sm text-muted">
-              From Durham, NC · Electric &amp; full-hookup spots within 4 hours
+              From Durham, NC · Electric &amp; full-hookup spots within ~5 hours
             </p>
           </div>
           <div className="hidden items-center gap-2 shrink-0 md:flex">
@@ -555,6 +555,9 @@ export function App() {
                 <option value="NC">NC</option>
                 <option value="VA">VA</option>
                 <option value="SC">SC</option>
+                <option value="TN">TN</option>
+                <option value="WV">WV</option>
+                <option value="GA">GA</option>
               </select>
 
               <select
@@ -587,12 +590,13 @@ export function App() {
                 }
                 className="h-8 rounded-md border border-line bg-canvas px-2 text-xs text-ink cursor-pointer"
               >
-                <option value={4}>Drive: ≤ 4h</option>
+                <option value={5}>Drive: ≤ 5h</option>
                 <option value={1}>≤ 1h</option>
                 <option value={1.5}>≤ 1.5h</option>
                 <option value={2}>≤ 2h</option>
                 <option value={2.5}>≤ 2.5h</option>
                 <option value={3}>≤ 3h</option>
+                <option value={4}>≤ 4h</option>
                 <option value={12}>Any distance</option>
               </select>
 
@@ -883,7 +887,7 @@ export function App() {
         {/* Quiet Data Notes Footer */}
         <footer className="border-t border-line-soft pt-4 pb-6 text-[11px] leading-relaxed text-faint">
           <p>
-            NC temperatures: NOAA station data · Out-of-state and private campgrounds: NOAA 1991–2020 normals by elevation zone · Coastal additions use approximate nearest-station normals and estimated drive times · Excluded as no-hookup or &gt;4h from Durham, NC: Pilot Mountain NC, Caesars Head SC, Gorges SP NC, Table Rock SC, Assateague MD, Deep Creek MD, Hart GA, Tugaloo GA, Camp Hatteras (Rodanthe), and Cape Hatteras NS campgrounds south of Oregon Inlet.
+            Climate normals: NOAA 1991–2020 station data across NC, VA, SC, TN, WV, and GA · Federal campgrounds (USACE, National Forest, NPS) verified via Recreation.gov with electric or full hookups and pre-pinned coordinates · Private &amp; coastal spots include estimated drive times and nearest-station normals.
           </p>
           <p className="mt-1">
             Verify western NC mountain campground status before booking — Hurricane Helene (Sept 2024) recovery is ongoing.
@@ -925,6 +929,7 @@ export function App() {
 
       {showAddModal && (
         <AddParkModal
+          existingParks={allParks}
           onClose={() => setShowAddModal(false)}
           onAdd={handleAddCustomPark}
         />

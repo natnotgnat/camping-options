@@ -46,11 +46,17 @@ export const DEFAULT_RIG_PRESETS: RigProfile[] = [
 ];
 
 export function getBookingInfo(park: Park): BookingInfo {
-  if (park.type === 'nps') {
+  const safeDirectRecGov =
+    typeof park.bookingUrl === 'string' &&
+    park.bookingUrl.startsWith('https://www.recreation.gov/')
+      ? park.bookingUrl
+      : null;
+
+  if (park.type === 'nps' || safeDirectRecGov) {
     return {
       system: 'nps',
       label: 'Recreation.gov',
-      url: 'https://www.recreation.gov/',
+      url: safeDirectRecGov || 'https://www.recreation.gov/',
       campflareSupported: true,
       isSearchFallback: false,
     };
@@ -93,6 +99,17 @@ export function getBookingInfo(park: Park): BookingInfo {
       url: 'https://reserve.southcarolinaparks.com/',
       campflareSupported: true,
       isSearchFallback: false,
+    };
+  }
+  if (park.state === 'TN' || park.state === 'WV' || park.state === 'GA') {
+    return {
+      system: 'private',
+      label: 'Search site',
+      url: `https://www.google.com/search?q=${encodeURIComponent(
+        `${park.name} ${park.state} state park camping reservations`
+      )}`,
+      campflareSupported: false,
+      isSearchFallback: true,
     };
   }
   return {
