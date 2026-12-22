@@ -36,72 +36,15 @@ import {
   LEVEL_STYLE,
 } from '../utils/climate';
 
-export interface ResolvedLocation {
-  lat: number;
-  lng: number;
-  placeId: string;
-  formattedAddress: string;
-  cachedAt: number;
-}
+import {
+  getParkSearchQuery,
+  isQuotaError,
+  loadCachedLocations,
+  saveCachedLocations,
+  type ResolvedLocation,
+} from '../utils/mapCache';
 
-const CACHE_KEY = 'rv_map_locs_v1';
-const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30-day cache limit per GMP Terms
-
-function loadCachedLocations(): Record<number, ResolvedLocation> {
-  try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, ResolvedLocation>;
-    const now = Date.now();
-    const valid: Record<number, ResolvedLocation> = {};
-    for (const [k, val] of Object.entries(parsed)) {
-      if (
-        val &&
-        typeof val.lat === 'number' &&
-        typeof val.lng === 'number' &&
-        now - (val.cachedAt || 0) < CACHE_TTL_MS
-      ) {
-        valid[Number(k)] = val;
-      }
-    }
-    return valid;
-  } catch {
-    return {};
-  }
-}
-
-function saveCachedLocations(locs: Record<number, ResolvedLocation>): void {
-  try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(locs));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-function isQuotaError(err: unknown): boolean {
-  const msg =
-    err instanceof Error
-      ? err.message
-      : typeof err === 'object' && err !== null
-      ? JSON.stringify(err)
-      : String(err);
-  return (
-    msg.includes('RESOURCE_EXHAUSTED') ||
-    msg.includes('OVER_QUERY_LIMIT') ||
-    msg.includes('QuotaExceeded') ||
-    msg.includes('OverQuota') ||
-    msg.includes('429')
-  );
-}
-
-function getSearchQuery(park: Park): string {
-  if (park.isHome) return 'Durham, NC, USA';
-  const expandedName = park.name
-    .replace(/\bSP\b/g, 'State Park')
-    .replace(/\bSRA\b/g, 'State Recreation Area')
-    .replace(/\bNS\b/g, 'National Seashore');
-  return `${expandedName}, ${park.state}, USA`;
-}
+export type { ResolvedLocation };
 
 function getMarkerPalette(
   park: Park,
@@ -337,7 +280,7 @@ function MapWorkspace({
       if (cached) return cached;
 
       const { places } = await placesLib.Place.searchByText({
-        textQuery: getSearchQuery(park),
+        textQuery: getParkSearchQuery(park),
         fields: ['id', 'displayName', 'location', 'formattedAddress'],
         maxResultCount: 1,
         language: 'en-US',

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  ExternalLink,
   GitCompareArrows,
   MapPin,
   Star,
@@ -25,6 +26,7 @@ import {
   isParkOpen,
   LEVEL_STYLE,
 } from '../utils/climate';
+import { getBookingInfo } from '../utils/booking';
 import { TempChart } from './TempChart';
 
 interface ParkDetailPanelProps {
@@ -67,6 +69,7 @@ export function ParkDetailPanel({
   const idealCount = countIdealMonths(park, maxH, minL);
   const julyDiff = park.t[6][0] - DURHAM_HOME.t[6][0];
   const janLowDiff = park.t[0][1] - DURHAM_HOME.t[0][1];
+  const booking = getBookingInfo(park);
 
   return (
     <section
@@ -157,6 +160,15 @@ export function ParkDetailPanel({
                   Map
                 </button>
               )}
+              <a
+                href={booking.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-forest px-3 text-xs font-semibold text-forest-ink hover:opacity-90 whitespace-nowrap shrink-0"
+              >
+                {booking.isSearchFallback ? 'Find booking' : 'Check dates'}
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
             </>
           )}
           {park.isCustom && onDeleteCustom && (

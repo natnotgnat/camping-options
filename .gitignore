@@ -1,0 +1,17 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Environment & secrets (keep example template)
+.env
+.env.*
+!.env.example
+
+# Local tool caches & logs
+.gmp_cache/
+.aistudio/
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db

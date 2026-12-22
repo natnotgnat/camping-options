@@ -1,12 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Moon, RotateCcw, Search, Sun } from 'lucide-react';
+import {
+  Compass,
+  Download,
+  GitCompareArrows,
+  Map as MapIcon,
+  Moon,
+  Plus,
+  RotateCcw,
+  Search,
+  Star,
+  Sun,
+  Table2,
+} from 'lucide-react';
 import type {
   ActivityKey,
   FilterState,
   Park,
   PriceTier,
   Region,
+  RigProfile,
   StateCode,
+  TripQuery,
   UserParkMeta,
 } from './types/park';
 import { ACTIVITY_META, MONTHS, PARKS } from './data/parks';
@@ -18,6 +32,8 @@ import {
   formatDrive,
   isParkOpen,
 } from './utils/climate';
+import { DEFAULT_RIG_PRESETS, getUpcomingFridayIso } from './utils/booking';
+import { FindSpotView } from './components/FindSpotView';
 import { MatrixView } from './components/MatrixView';
 import { MapView } from './components/MapView';
 import { MonthFinderView } from './components/MonthFinderView';
@@ -25,7 +41,7 @@ import { CompareView } from './components/CompareView';
 import { SavedView } from './components/SavedView';
 import { AddParkModal } from './components/AddParkModal';
 
-type ViewKey = 'matrix' | 'map' | 'month' | 'compare' | 'saved';
+type ViewKey = 'find' | 'matrix' | 'map' | 'month' | 'compare' | 'saved';
 
 const DEFAULT_FILTERS: FilterState = {
   search: '',
@@ -62,7 +78,7 @@ export function App() {
     []
   );
 
-  const [view, setView] = useState<ViewKey>('matrix');
+  const [view, setView] = useState<ViewKey>('find');
   const [maxH, setMaxH] = useState<number>(savedPrefs.maxH ?? 85);
   const [minL, setMinL] = useState<number>(savedPrefs.minL ?? 40);
   const [dark, setDark] = useState<boolean>(() => {
@@ -75,6 +91,21 @@ export function App() {
 
   const [customParks, setCustomParks] = useState<Park[]>(() =>
     readStorage<Park[]>('rv_custom_parks', [])
+  );
+  const [customRigs, setCustomRigs] = useState<RigProfile[]>(() =>
+    readStorage<RigProfile[]>('rv_custom_rigs', [])
+  );
+  const [tripQuery, setTripQuery] = useState<TripQuery>(() =>
+    readStorage<TripQuery>('rv_trip_query', {
+      mode: 'dates',
+      checkIn: getUpcomingFridayIso(0),
+      nights: 2,
+      month: new Date().getMonth(),
+      activities: [],
+      maxDrive: 4,
+      activeRigId: 'any',
+      hideClosed: false,
+    })
   );
   const [userMeta, setUserMeta] = useState<Record<number, UserParkMeta>>(() =>
     readStorage<Record<number, UserParkMeta>>('rv_user_meta', {})
@@ -135,6 +166,22 @@ export function App() {
 
   useEffect(() => {
     try {
+      localStorage.setItem('rv_custom_rigs', JSON.stringify(customRigs));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [customRigs]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('rv_trip_query', JSON.stringify(tripQuery));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [tripQuery]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem('rv_compare_ids', JSON.stringify(compareIds));
     } catch {
       // Ignore storage errors
@@ -142,6 +189,10 @@ export function App() {
   }, [compareIds]);
 
   const allParks = useMemo(() => [...PARKS, ...customParks], [customParks]);
+  const rigPresets = useMemo(
+    () => [...DEFAULT_RIG_PRESETS, ...customRigs],
+    [customRigs]
+  );
 
   const filteredParks = useMemo(
     () => filterAndSortParks(allParks, filters, maxH, minL),
@@ -249,6 +300,14 @@ export function App() {
     if (selectedId === id) setSelectedId(null);
   };
 
+  const handleSaveRigPreset = (rig: RigProfile) => {
+    setCustomRigs((prev) => [...prev, rig]);
+  };
+
+  const handleDeleteRigPreset = (id: string) => {
+    setCustomRigs((prev) => prev.filter((r) => r.id !== id));
+  };
+
   const handleResetFilters = () => {
     setFilters(DEFAULT_FILTERS);
     setHlMonth(null);
@@ -273,11 +332,25 @@ export function App() {
   }, [filteredParks, maxH, minL]);
 
   const navItems: { key: ViewKey; label: string }[] = [
+    { key: 'find', label: 'Find a Spot' },
     { key: 'matrix', label: 'Matrix' },
     { key: 'map', label: 'Map' },
     { key: 'month', label: 'By Month' },
     { key: 'compare', label: `Compare (${compareIds.length})` },
     { key: 'saved', label: `Saved (${savedCount})` },
+  ];
+
+  const mobileNavItems: {
+    key: ViewKey;
+    label: string;
+    icon: typeof Compass;
+    badge?: number;
+  }[] = [
+    { key: 'find', label: 'Find', icon: Compass },
+    { key: 'map', label: 'Map', icon: MapIcon },
+    { key: 'matrix', label: 'Matrix', icon: Table2 },
+    { key: 'compare', label: 'Compare', icon: GitCompareArrows, badge: compareIds.length },
+    { key: 'saved', label: 'Saved', icon: Star, badge: savedCount },
   ];
 
   return (
@@ -299,20 +372,20 @@ export function App() {
         </div>
       )}
 
-      {/* Top Bar Contract: 3 zones, single line */}
+      {/* Top Bar: Clean 3-zone desktop header, compact phone header */}
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-4 px-4 md:gap-8 md:px-6">
           <button
             type="button"
-            onClick={() => setView('matrix')}
-            className="font-display text-base font-bold tracking-tight text-ink whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => setView('find')}
+            className="font-display text-lg font-semibold tracking-tight text-ink whitespace-nowrap shrink-0 cursor-pointer"
           >
             RV Camping Planner
           </button>
 
           <nav
             aria-label="Primary views"
-            className="flex items-center gap-1 overflow-x-auto sm:gap-5"
+            className="hidden md:flex md:items-center md:gap-5"
           >
             {navItems.map((item) => {
               const active = view === item.key;
@@ -321,9 +394,9 @@ export function App() {
                   key={item.key}
                   type="button"
                   onClick={() => setView(item.key)}
-                  className={`border-b-2 px-2 py-4 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer sm:text-sm ${
+                  className={`border-b-2 px-1 py-4 text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
-                      ? 'border-ink text-ink'
+                      ? 'border-forest text-ink'
                       : 'border-transparent text-muted hover:text-ink'
                   }`}
                 >
@@ -333,30 +406,50 @@ export function App() {
             })}
           </nav>
 
-          <div className="shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDark((v) => !v)}
+              aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-canvas text-muted hover:bg-subtle hover:text-ink shrink-0 cursor-pointer md:hidden"
+            >
+              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="rounded-lg bg-ink px-3.5 py-2 text-xs font-medium text-surface hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
+              aria-label="Add campground"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-forest px-3 text-xs font-semibold text-forest-ink hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer transition-opacity md:px-3.5 md:text-sm"
             >
-              Add campground
+              <Plus className="h-4 w-4 md:hidden" />
+              <span className="hidden sm:inline">Add campground</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1380px] space-y-4 px-4 py-5 md:px-6">
+      <main className="mx-auto max-w-[1380px] space-y-4 px-4 pt-4 pb-24 md:px-6 md:py-5 md:pb-8">
         {/* Compact page context + utility actions */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-ink md:text-2xl">
-              {view === 'map' ? 'Campground map' : 'RV camping climate matrix'}
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink md:text-[26px]">
+              {view === 'find'
+                ? 'Find a camping spot'
+                : view === 'map'
+                ? 'Campground map'
+                : view === 'month'
+                ? 'Best campgrounds by month'
+                : view === 'compare'
+                ? 'Compare campgrounds'
+                : view === 'saved'
+                ? 'Saved & visited'
+                : 'Climate matrix'}
             </h1>
             <p className="mt-0.5 text-sm text-muted">
-              Durham, NC home base · Electric hookup campgrounds · 4-hour drive radius
+              From Durham, NC · Electric &amp; full-hookup spots within 4 hours
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden items-center gap-2 shrink-0 md:flex">
             <button
               type="button"
               onClick={() => exportParksCsv(filteredParks, maxH, minL)}
@@ -681,6 +774,26 @@ export function App() {
         )}
 
         {/* Active View */}
+        {view === 'find' && (
+          <FindSpotView
+            allParks={allParks}
+            query={tripQuery}
+            onQueryChange={setTripQuery}
+            rigPresets={rigPresets}
+            onSaveRigPreset={handleSaveRigPreset}
+            onDeleteRigPreset={handleDeleteRigPreset}
+            maxH={maxH}
+            minL={minL}
+            onMaxHChange={setMaxH}
+            onMinLChange={setMinL}
+            userMeta={userMeta}
+            onToggleFavorite={handleToggleFavorite}
+            onInspectPark={handleInspectPark}
+            onViewOnMap={handleViewOnMap}
+            dark={dark}
+          />
+        )}
+
         {view === 'matrix' && (
           <MatrixView
             parks={filteredParks}
@@ -770,13 +883,45 @@ export function App() {
         {/* Quiet Data Notes Footer */}
         <footer className="border-t border-line-soft pt-4 pb-6 text-[11px] leading-relaxed text-faint">
           <p>
-            NC temperatures: NOAA station data · Out-of-state and private campgrounds: NOAA 1991–2020 normals by elevation zone · Coastal additions use approximate nearest-station normals and estimated drive times · Excluded as no-hookup or &gt;4h from Durham (27713): Pilot Mountain NC, Caesars Head SC, Gorges SP NC, Table Rock SC, Assateague MD, Deep Creek MD, Hart GA, Tugaloo GA, Camp Hatteras (Rodanthe), and Cape Hatteras NS campgrounds south of Oregon Inlet.
+            NC temperatures: NOAA station data · Out-of-state and private campgrounds: NOAA 1991–2020 normals by elevation zone · Coastal additions use approximate nearest-station normals and estimated drive times · Excluded as no-hookup or &gt;4h from Durham, NC: Pilot Mountain NC, Caesars Head SC, Gorges SP NC, Table Rock SC, Assateague MD, Deep Creek MD, Hart GA, Tugaloo GA, Camp Hatteras (Rodanthe), and Cape Hatteras NS campgrounds south of Oregon Inlet.
           </p>
           <p className="mt-1">
             Verify western NC mountain campground status before booking — Hurricane Helene (Sept 2024) recovery is ongoing.
           </p>
         </footer>
       </main>
+
+      {/* Mobile Bottom Tab Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur md:hidden"
+      >
+        <div className="grid h-16 grid-cols-5 items-stretch">
+          {mobileNavItems.map(({ key, label, icon: Icon, badge }) => {
+            const active = view === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setView(key)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
+                  active ? 'text-forest' : 'text-muted'
+                }`}
+              >
+                <div className="relative">
+                  <Icon className="h-5 w-5" />
+                  {typeof badge === 'number' && badge > 0 && (
+                    <span className="absolute -right-2 -top-1 min-w-[16px] rounded-full bg-forest px-1 text-center text-[10px] font-semibold leading-4 text-forest-ink tabular-nums">
+                      {badge}
+                    </span>
+                  )}
+                </div>
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {showAddModal && (
         <AddParkModal

@@ -129,6 +129,13 @@ export function formatHookup(park: Park): string {
   return 'W/E';
 }
 
+export function formatHookupPlain(park: Park): string {
+  if (park.isHome) return 'Home base';
+  if (park.hookup === 'full') return 'Full hookups';
+  if (park.hookup === 'lim') return 'Limited electric';
+  return 'Water & electric';
+}
+
 export function formatHookupLong(park: Park): string {
   if (park.hookup === 'full') return 'Full hookup (Water / Electric / Sewer)';
   if (park.hookup === 'lim') return 'Limited electric (2 sites only)';

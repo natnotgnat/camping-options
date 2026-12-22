@@ -55,6 +55,7 @@ export interface Park {
   notes: string;
   isHome?: boolean;
   isCustom?: boolean;
+  campflareFacilityId?: string;
 }
 
 export interface UserParkMeta {
@@ -77,4 +78,59 @@ export interface FilterState {
   hideClosed: boolean;
   sortBy: 'season' | 'drive' | 'name' | 'julyHigh' | 'janLow';
   sortDir: 'asc' | 'desc';
+}
+
+export interface RigProfile {
+  id: string;
+  name: string;
+  maxLengthFt: number; // 0 = any length
+  hookupPref: '' | 'full' | 'ok';
+  priceLimit: '' | PriceTier;
+  isCustom?: boolean;
+}
+
+export interface TripQuery {
+  mode: 'dates' | 'month';
+  checkIn: string; // YYYY-MM-DD
+  nights: number; // 1-14
+  month: number; // 0-11
+  activities: ActivityKey[];
+  maxDrive: number;
+  activeRigId: string;
+  hideClosed: boolean;
+}
+
+export type BookingSystem =
+  | 'nc_sp'
+  | 'va_sp'
+  | 'sc_sp'
+  | 'nps'
+  | 'private'
+  | 'jellystone';
+
+export interface BookingInfo {
+  system: BookingSystem;
+  label: string;
+  url: string;
+  campflareSupported: boolean;
+  isSearchFallback: boolean;
+}
+
+export interface ParkAvailabilityResult {
+  parkId: number;
+  status:
+    | 'available'
+    | 'full'
+    | 'unsupported_private'
+    | 'needs_mapping'
+    | 'unconfigured'
+    | 'error';
+  openSites?: number;
+  note?: string;
+}
+
+export interface AvailabilityApiStatus {
+  configured: boolean;
+  baseUrlReady: boolean;
+  provider: 'campflare';
 }
