@@ -72,7 +72,7 @@ export const FEDERAL_PARKS: Park[] = [
       "bike",
       "horse"
     ],
-    "notes": "Electric hookups on 33 of 49 inspected sites. Max RV ~45 ft. Arrowhead Campground lies in the Badin Lake · Area, a hub for outdoor activities in central North Carolina's Uwharrie National Forest. The variety of sites in the campground offer a comfortable stay for both RV and tent campers. The facility is open. Climate: NOAA 1991–2020 (Albemarle, NC, 8 mi away).",
+    "notes": "Electric hookups on 33 of 49 inspected sites. Max RV ~45 ft. Arrowhead Campground lies in the Badin Lake Recreation Area, a hub for outdoor activities in central North Carolina's Uwharrie National Forest. The variety of sites in the campground offer a comfortable stay for both RV and tent campers. Climate: NOAA 1991–2020 (Albemarle, NC, 8 mi away).",
     "ridbFacilityId": "233910",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233910",
     "lat": 35.4392,
@@ -147,7 +147,7 @@ export const FEDERAL_PARKS: Park[] = [
       "boat",
       "bike"
     ],
-    "notes": "Electric hookups on 85 of 103 inspected sites (some with water). Max RV ~115 ft. Bandits Roost Campground is located on the south side of W. Kerr Scott Reservoir in western North Carolina. Constructed in the beautiful Yadkin River Valley, the lake offers extensive opportunities for outdoor recreational activities. · The 1,475-acre. Climate: NOAA 1991–2020 (W Kerr Scott Resv, NC, 1 mi away).",
+    "notes": "Electric hookups on 85 of 103 inspected sites (some with water). Max RV ~115 ft. Bandits Roost Campground is located on the south side of W. Kerr Scott Reservoir in western North Carolina. Constructed in the beautiful Yadkin River Valley, the lake offers extensive opportunities for outdoor recreational activities. Climate: NOAA 1991–2020 (W Kerr Scott Resv, NC, 1 mi away).",
     "ridbFacilityId": "233421",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233421",
     "lat": 36.122,
@@ -218,7 +218,7 @@ export const FEDERAL_PARKS: Park[] = [
       "swim",
       "beach"
     ],
-    "notes": "Electric hookups on 37 of 40 inspected sites. Max RV ~75 ft. Cedar Point Campground and · Area is located in eastern North Carolina at the junction of the White Oak River and the Bogue Sound, immediately adjacent to the Swansboro Inlet. It is within 1 mile of full service shopping, and within 2 miles of NC's Crystal. Climate: NOAA 1991–2020 (Newport/Morehead City Wfo, NC, 13 mi away).",
+    "notes": "Electric hookups on 37 of 40 inspected sites. Max RV ~75 ft. Cedar Point Campground and Recreation Area is located in eastern North Carolina at the junction of the White Oak River and the Bogue Sound, immediately adjacent to the Swansboro Inlet. Climate: NOAA 1991–2020 (Newport/Morehead City Wfo, NC, 13 mi away).",
     "ridbFacilityId": "233312",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233312",
     "lat": 34.6931,
@@ -293,7 +293,7 @@ export const FEDERAL_PARKS: Park[] = [
       "boat",
       "bike"
     ],
-    "notes": "Electric hookups on 32 of 36 inspected sites (some with water). Max RV ~90 ft. Fort Hamby Park is located on the north side of W. Kerr Scott Reservoir in western North Carolina. Constructed in the beautiful Yadkin River Valley, the lake offers extensive opportunities for outdoor recreational activities. · The 1,475-acre reservoir offers. Climate: NOAA 1991–2020 (W Kerr Scott Resv, NC, 2 mi away).",
+    "notes": "Electric hookups on 32 of 36 inspected sites (some with water). Max RV ~90 ft. Fort Hamby Park is located on the north side of W. Kerr Scott Reservoir in western North Carolina. Constructed in the beautiful Yadkin River Valley, the lake offers extensive opportunities for outdoor recreational activities. Climate: NOAA 1991–2020 (W Kerr Scott Resv, NC, 2 mi away).",
     "ridbFacilityId": "234253",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/234253",
     "lat": 36.1299,
@@ -367,7 +367,7 @@ export const FEDERAL_PARKS: Park[] = [
       "kayak",
       "boat"
     ],
-    "notes": "Electric hookups on 61 of 63 inspected sites (some with water). Max RV ~120 ft. Warrior Creek is located on the south side of W. Kerr Scott Reservoir in western North Carolina. Constructed in the beautiful Yadkin River Valley, the lake offers extensive opportunities for outdoor recreational activities. · The 1,475-acre reservoir offers. Climate: NOAA 1991–2020 (W Kerr Scott Resv, NC, 4 mi away).",
+    "notes": "Electric hookups on 61 of 63 inspected sites (some with water). Max RV ~120 ft. Warrior Creek is located on the south side of W. Kerr Scott Reservoir in western North Carolina. Constructed in the beautiful Yadkin River Valley, the lake offers extensive opportunities for outdoor recreational activities. Climate: NOAA 1991–2020 (W Kerr Scott Resv, NC, 4 mi away).",
     "ridbFacilityId": "233665",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233665",
     "lat": 36.1008,
@@ -439,7 +439,7 @@ export const FEDERAL_PARKS: Park[] = [
       "fish",
       "trout"
     ],
-    "notes": "Electric hookups on 3 of 41 inspected sites. Black Mountain Campground sits in the shadow of Mt. Mitchell, the highest peak in the eastern U.S. and borders the South Toe River. Black Mountain is a mecca for the outdoor enthusiast. · With the South Toe River located adjacent to the campground, visitors. Climate: NOAA 1991–2020 (Celo 2 S, NC, 6 mi away).",
+    "notes": "Electric hookups on 3 of 41 inspected sites. Black Mountain Campground sits in the shadow of Mt. Mitchell, the highest peak in the eastern U.S. and borders the South Toe River. Black Mountain is a mecca for the outdoor enthusiast. Climate: NOAA 1991–2020 (Celo 2 S, NC, 6 mi away).",
     "ridbFacilityId": "273780",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/273780",
     "lat": 35.7527,
@@ -507,7 +507,7 @@ export const FEDERAL_PARKS: Park[] = [
       ]
     ],
     "acts": [],
-    "notes": "Full hookups (17 W/E/S, 21 electric of 84 sites). Max RV ~50 ft. Glamping sites are now available at Lake Powhatan! Experience nature and outdoor recreation without sacrificing the comforts and luxuries of home. Choose one of 12 custom designed, fully furnished canvas platform tents in the heart of the national forest for. Climate: NOAA 1991–2020 (Asheville 8 SSW, NC, 1 mi away).",
+    "notes": "Full hookups (17 W/E/S, 21 electric of 84 sites). Max RV ~50 ft. Glamping sites are now available at Lake Powhatan! Experience nature and outdoor recreation without sacrificing the comforts and luxuries of home. Climate: NOAA 1991–2020 (Asheville 8 SSW, NC, 1 mi away).",
     "ridbFacilityId": "231995",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/231995",
     "lat": 35.4817,
@@ -575,7 +575,7 @@ export const FEDERAL_PARKS: Park[] = [
       ]
     ],
     "acts": [],
-    "notes": "Electric hookups on 33 of 66 inspected sites (some with water). Max RV ~99 ft. Longwood Park is located on John H. Kerr Reservoir, a 50,000-acre lake that extends 39 miles up the wooded, cove-studded shoreline of the Roanoke River in Virginia and North Carolina. Kerr Reservoir, also known as Buggs Island Lake, was created with the. Climate: NOAA 1991–2020 (Clarksville, VA, 3 mi away).",
+    "notes": "Electric hookups on 33 of 66 inspected sites (some with water). Max RV ~99 ft. Longwood Park is located on John H. Kerr Reservoir, a 50,000-acre lake that extends 39 miles up the wooded, cove-studded shoreline of the Roanoke River in Virginia and North Carolina. Climate: NOAA 1991–2020 (Clarksville, VA, 3 mi away).",
     "ridbFacilityId": "233545",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233545",
     "lat": 36.5772,
@@ -643,7 +643,7 @@ export const FEDERAL_PARKS: Park[] = [
       ]
     ],
     "acts": [],
-    "notes": "Electric hookups on 11 of 22 inspected sites (some with water). Max RV ~40 ft. Buffalo Park is a small day use and campground park, located on John H. Kerr Reservoir. The campground is open May 1 - September 30. The Day Use Park is open year-around. Kerr, also known as Buggs Island Lake, is a 50,000-acre lake that extends 39 miles up. Climate: NOAA 1991–2020 (Clarksville, VA, 5 mi away).",
+    "notes": "Electric hookups on 11 of 22 inspected sites (some with water). Max RV ~40 ft. Buffalo Park is a small day use and campground park, located on John H. Kerr Reservoir. The campground is open May 1 - September 30. The Day Use Park is open year-around. Climate: NOAA 1991–2020 (Clarksville, VA, 5 mi away).",
     "ridbFacilityId": "233442",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233442",
     "lat": 36.6619,
@@ -711,7 +711,7 @@ export const FEDERAL_PARKS: Park[] = [
       ]
     ],
     "acts": [],
-    "notes": "Electric hookups on 72 of 99 inspected sites (some with water). Max RV ~45 ft. Rudds Creek Park is located on John H. Kerr Reservoir, a 50,000-acre lake that extends 39 miles up the wooded, cove-studded shoreline of the Roanoke River in Virginia and North Carolina. Rudd's Creek Campground is open April 1 - October 31. The Day Use Park. Climate: NOAA 1991–2020 (Clarksville, VA, 7 mi away).",
+    "notes": "Electric hookups on 72 of 99 inspected sites (some with water). Max RV ~45 ft. Rudds Creek Park is located on John H. Kerr Reservoir, a 50,000-acre lake that extends 39 miles up the wooded, cove-studded shoreline of the Roanoke River in Virginia and North Carolina. Rudd's Creek Campground is open April 1 - October 31. Climate: NOAA 1991–2020 (Clarksville, VA, 7 mi away).",
     "ridbFacilityId": "233610",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233610",
     "lat": 36.6553,
@@ -786,7 +786,7 @@ export const FEDERAL_PARKS: Park[] = [
       "bike",
       "horse"
     ],
-    "notes": "Electric hookups on 52 of 63 inspected sites (some with water). Max RV ~82 ft. Goose Point Campground is nestled on the shores of Philpott Lake in the rugged foothills of Virginia's Blue Ridge Mountains. The clear water and natural shoreline make Philpott Lake a unique place for visitors. Philpott Lake Virtual Tour. Climate: NOAA 1991–2020 (Philpott DAM 2, VA, 3 mi away).",
+    "notes": "Electric hookups on 52 of 63 inspected sites (some with water). Max RV ~82 ft. Goose Point Campground is nestled on the shores of Philpott Lake in the rugged foothills of Virginia's Blue Ridge Mountains. The clear water and natural shoreline make Philpott Lake a unique place for visitors. Climate: NOAA 1991–2020 (Philpott DAM 2, VA, 3 mi away).",
     "ridbFacilityId": "233687",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233687",
     "lat": 36.8039,
@@ -860,7 +860,7 @@ export const FEDERAL_PARKS: Park[] = [
       "boat",
       "horse"
     ],
-    "notes": "Electric hookups on 15 of 49 inspected sites (some with water). Max RV ~38 ft. Horseshoe Point Campground is nestled on the shores of Philpott Lake in the rugged foothills of Virgina's Blue Ridge Mountains. The park is located in a rural and sparsely populated part of Franklin County near the small community of Henry. Philpott Lake's. Climate: NOAA 1991–2020 (Philpott DAM 2, VA, 4 mi away).",
+    "notes": "Electric hookups on 15 of 49 inspected sites (some with water). Max RV ~38 ft. Horseshoe Point Campground is nestled on the shores of Philpott Lake in the rugged foothills of Virgina's Blue Ridge Mountains. The park is located in a rural and sparsely populated part of Franklin County near the small community of Henry. Climate: NOAA 1991–2020 (Philpott DAM 2, VA, 4 mi away).",
     "ridbFacilityId": "233515",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233515",
     "lat": 36.8331,
@@ -934,7 +934,7 @@ export const FEDERAL_PARKS: Park[] = [
       "boat",
       "horse"
     ],
-    "notes": "Electric hookups on 43 of 111 inspected sites (some with water). Max RV ~110 ft. Salthouse Branch Campground is nestled on the shores of Philpott Lake in the rugged foothills of Virginia's Blue Ridge Mountains. The park is located in a rural and sparsely populated part of Franklin County near the small community of Henry. Philpott Lake's. Climate: NOAA 1991–2020 (Philpott DAM 2, VA, 3 mi away).",
+    "notes": "Electric hookups on 43 of 111 inspected sites (some with water). Max RV ~110 ft. Salthouse Branch Campground is nestled on the shores of Philpott Lake in the rugged foothills of Virginia's Blue Ridge Mountains. The park is located in a rural and sparsely populated part of Franklin County near the small community of Henry. Climate: NOAA 1991–2020 (Philpott DAM 2, VA, 3 mi away).",
     "ridbFacilityId": "233616",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233616",
     "lat": 36.8136,
@@ -1008,7 +1008,7 @@ export const FEDERAL_PARKS: Park[] = [
       "boat",
       "beach"
     ],
-    "notes": "Electric hookups on 31 of 65 inspected sites. Max RV ~40 ft. Sherando Lake · Area's Family Campground provides an ideal camping destination. It is situated in the Blue Ridge Mountains and is known locally as the jewel of the Blue Ridge Mountains, where visitors enjoy hiking, picnicking in the shade, fishing in the. Climate: NOAA 1991–2020 (Montebello Fish Cultural Stn, VA, 8 mi away).",
+    "notes": "Electric hookups on 31 of 65 inspected sites. Max RV ~40 ft. Sherando Lake Recreation Area's Family Campground provides an ideal camping destination. Climate: NOAA 1991–2020 (Montebello Fish Cultural Stn, VA, 8 mi away).",
     "ridbFacilityId": "234688",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/234688",
     "lat": 37.9198,
@@ -1084,7 +1084,7 @@ export const FEDERAL_PARKS: Park[] = [
       "beach",
       "trout"
     ],
-    "notes": "Full hookups (2 W/E/S, 34 electric of 125 sites). Max RV ~50 ft. Bolar Mountain · Area is a great destination for visitors looking for a fun getaway on Lake Moomaw. The area provides plenty of outdoor activities, including boating, fishing, camping and hiking. There is little to no cell service, so be ready to disconnect!. Climate: NOAA 1991–2020 (Gathright DAM, VA, 3 mi away).",
+    "notes": "Full hookups (2 W/E/S, 34 electric of 125 sites). Max RV ~50 ft. Bolar Mountain Recreation Area is a great destination for visitors looking for a fun getaway on Lake Moomaw. The area provides plenty of outdoor activities, including boating, fishing, camping and hiking. Climate: NOAA 1991–2020 (Gathright DAM, VA, 3 mi away).",
     "ridbFacilityId": "234557",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/234557",
     "lat": 37.9836,
@@ -1154,7 +1154,7 @@ export const FEDERAL_PARKS: Park[] = [
     "acts": [
       "hike"
     ],
-    "notes": "Electric hookups on 17 of 20 inspected sites (some with water). Max RV ~60 ft. Raccoon Branch Campground, nestled at the base of Dickey Knob, offers scenic mountain views, hiking trail access from campsites and cool mountain streams. Campers can access Dickey Creek and the Raccoon Branch from the campground. The most notable time to. Climate: NOAA 1991–2020 (Elk Creek 4ssw, VA, 14 mi away).",
+    "notes": "Electric hookups on 17 of 20 inspected sites (some with water). Max RV ~60 ft. Raccoon Branch Campground, nestled at the base of Dickey Knob, offers scenic mountain views, hiking trail access from campsites and cool mountain streams. Campers can access Dickey Creek and the Raccoon Branch from the campground. Climate: NOAA 1991–2020 (Elk Creek 4ssw, VA, 14 mi away).",
     "ridbFacilityId": "234574",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/234574",
     "lat": 36.7475,
@@ -1228,7 +1228,7 @@ export const FEDERAL_PARKS: Park[] = [
       "bird",
       "trout"
     ],
-    "notes": "Electric hookups on 14 of 20 inspected sites. Max RV ~40 ft. Buck Hall · Area offers a premier location to enjoy the outdoors. It is situated along the Intracoastal Waterway and provides great access to Cape Romain National Wildlife Refuge, 65,000 acres of marsh, tidal creeks and beaches; and Bulls Bay, the coast's. Climate: NOAA 1991–2020 (Mcclellanville, SC, 6 mi away).",
+    "notes": "Electric hookups on 14 of 20 inspected sites. Max RV ~40 ft. Buck Hall Recreation Area offers a premier location to enjoy the outdoors. Climate: NOAA 1991–2020 (Mcclellanville, SC, 6 mi away).",
     "ridbFacilityId": "234128",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/234128",
     "lat": 33.0375,
@@ -1301,7 +1301,7 @@ export const FEDERAL_PARKS: Park[] = [
       "boat",
       "beach"
     ],
-    "notes": "Full hookups (3 W/E/S, 70 electric of 70 sites). Max RV ~50 ft. Oconee Point Campground consists of 70 acres of gently sloping area with a relatively dense cover of pines and mixed hardwoods. . The site presently offers camping and boat-launching facilities including 1 gatehouse/entrance, 2 park attendant campsites, 70. Climate: NOAA 1991–2020 (Clemson Univ, SC, 5 mi away).",
+    "notes": "Full hookups (3 W/E/S, 70 electric of 70 sites). Max RV ~50 ft. Oconee Point Campground consists of 70 acres of gently sloping area with a relatively dense cover of pines and mixed hardwoods. Climate: NOAA 1991–2020 (Clemson Univ, SC, 5 mi away).",
     "ridbFacilityId": "232655",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232655",
     "lat": 34.6017,
@@ -1373,7 +1373,7 @@ export const FEDERAL_PARKS: Park[] = [
       "boat",
       "beach"
     ],
-    "notes": "Full hookups (4 W/E/S, 100 electric of 100 sites). Max RV ~62 ft. Twin Lakes · Area is a 152-acre site consisting of a dense overstory of pines and mixed hardwoods. The site presently offers camping and a separate day use and boat launching area. Day use and camping facilities are separated to prevent user conflicts. The. Climate: NOAA 1991–2020 (Clemson Oconee Co AP, SC, 3 mi away).",
+    "notes": "Full hookups (4 W/E/S, 100 electric of 100 sites). Max RV ~62 ft. Twin Lakes Recreation Area is a 152-acre site consisting of a dense overstory of pines and mixed hardwoods. The site presently offers camping and a separate day use and boat launching area. Day use and camping facilities are separated to prevent user conflicts. Climate: NOAA 1991–2020 (Clemson Oconee Co AP, SC, 3 mi away).",
     "ridbFacilityId": "232727",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232727",
     "lat": 34.6281,
@@ -1445,7 +1445,7 @@ export const FEDERAL_PARKS: Park[] = [
       "fish",
       "boat"
     ],
-    "notes": "Full hookups (2 W/E/S, 94 electric of 106 sites). Max RV ~60 ft. Coneross Campground is a moderately sloping, heavily wooded 136 acre site of mixed hardwoods and pines. The site presently offers camping and boat launching facilities to include: 1 gatehouse/entrance, 2 park attendant campsites, 106 public use campsites (94. Climate: NOAA 1991–2020 (Clemson Oconee Co AP, SC, 6 mi away).",
+    "notes": "Full hookups (2 W/E/S, 94 electric of 106 sites). Max RV ~60 ft. Coneross Campground is a moderately sloping, heavily wooded 136 acre site of mixed hardwoods and pines. Climate: NOAA 1991–2020 (Clemson Oconee Co AP, SC, 6 mi away).",
     "ridbFacilityId": "232555",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232555",
     "lat": 34.5911,
@@ -1521,7 +1521,7 @@ export const FEDERAL_PARKS: Park[] = [
       "bike",
       "bird"
     ],
-    "notes": "Electric hookups on 32 of 34 inspected sites (some with water). Max RV ~45 ft. Hawe Creek Campground is located on J. Strom Thurmond Lake, one mile from the Dorn Sportfishing Facility, one of the largest in the southeast. Camping at Hawe Creek is ripe with many different opportunities for relaxation, skill-building, family bonding, and. Climate: NOAA 1991–2020 (Mccormick, SC, 6 mi away).",
+    "notes": "Electric hookups on 32 of 34 inspected sites (some with water). Max RV ~45 ft. Hawe Creek Campground is located on J. Strom Thurmond Lake, one mile from the Dorn Sportfishing Facility, one of the largest in the southeast. Climate: NOAA 1991–2020 (Mccormick, SC, 6 mi away).",
     "ridbFacilityId": "232596",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232596",
     "lat": 33.8361,
@@ -1597,7 +1597,7 @@ export const FEDERAL_PARKS: Park[] = [
       "bike",
       "bird"
     ],
-    "notes": "Electric hookups on 66 of 70 inspected sites (some with water). Max RV ~48 ft. Modoc Campground is located on J. Strom Thurmond Lake, only five miles away from the Lake Thurmond Visitor Center and Dam. Camping at Modoc is ripe with many different opportunities for relaxation, skill-building, family bonding, and nature appreciation. The. Climate: NOAA 1991–2020 (Clarks Hill 1 W, SC, 4 mi away).",
+    "notes": "Electric hookups on 66 of 70 inspected sites (some with water). Max RV ~48 ft. Modoc Campground is located on J. Strom Thurmond Lake, only five miles away from the Lake Thurmond Visitor Center and Dam. Camping at Modoc is ripe with many different opportunities for relaxation, skill-building, family bonding, and nature appreciation. Climate: NOAA 1991–2020 (Clarks Hill 1 W, SC, 4 mi away).",
     "ridbFacilityId": "232645",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232645",
     "lat": 33.7192,
@@ -1670,7 +1670,7 @@ export const FEDERAL_PARKS: Park[] = [
       "boat",
       "beach"
     ],
-    "notes": "Full hookups (4 W/E/S, 79 electric of 79 sites). Max RV ~60 ft. Springfield Campground is one of Hartwell’s most popular camping destinations consisting of 60 acres of primarily Virginia pine and some mixed hardwoods. The area presently offers 1 gatehouse/entrance, 2 park attendant campsites, 79 public campsites with full. Climate: NOAA 1991–2020 (Anderson Co AP, SC, 7 mi away).",
+    "notes": "Full hookups (4 W/E/S, 79 electric of 79 sites). Max RV ~60 ft. Springfield Campground is one of Hartwell’s most popular camping destinations consisting of 60 acres of primarily Virginia pine and some mixed hardwoods. Climate: NOAA 1991–2020 (Anderson Co AP, SC, 7 mi away).",
     "ridbFacilityId": "232711",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232711",
     "lat": 34.4464,
@@ -1738,7 +1738,7 @@ export const FEDERAL_PARKS: Park[] = [
       ]
     ],
     "acts": [],
-    "notes": "Electric hookups on 31 of 34 inspected sites. Max RV ~50 ft. Rock Creek · Area is named for the small creek that runs alongside this recreation site. The facilities, creek-fed concrete pond and bathhouse were originally built by the Civilian Conservation Corps in the early 1930s. It is located just outside the town of. Climate: NOAA 1991–2020 (Erwin 1 W, TN, 4 mi away).",
+    "notes": "Electric hookups on 31 of 34 inspected sites. Max RV ~50 ft. Rock Creek Recreation Area is named for the small creek that runs alongside this recreation site. The facilities, creek-fed concrete pond and bathhouse were originally built by the Civilian Conservation Corps in the early 1930s. Climate: NOAA 1991–2020 (Erwin 1 W, TN, 4 mi away).",
     "ridbFacilityId": "267551",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/267551",
     "lat": 36.1377,
@@ -1811,7 +1811,7 @@ export const FEDERAL_PARKS: Park[] = [
       "fish",
       "trout"
     ],
-    "notes": "Electric hookups on 3 of 23 inspected sites. Max RV ~60 ft. Blue Bend · Area is a quaint wooded area filled with plenty of hiking, picnicking and camping opportunities. Constructed in the 1930s by the Civilian Conservation Corps, the rustic wood tables and shelters appeal to many day and overnight visitors. The. Climate: NOAA 1991–2020 (Lewisburg 3 N, WV, 8 mi away).",
+    "notes": "Electric hookups on 3 of 23 inspected sites. Max RV ~60 ft. Blue Bend Recreation Area is a quaint wooded area filled with plenty of hiking, picnicking and camping opportunities. Constructed in the 1930s by the Civilian Conservation Corps, the rustic wood tables and shelters appeal to many day and overnight visitors. Climate: NOAA 1991–2020 (Lewisburg 3 N, WV, 8 mi away).",
     "ridbFacilityId": "232008",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232008",
     "lat": 37.9203,
@@ -1886,7 +1886,7 @@ export const FEDERAL_PARKS: Park[] = [
       "bike",
       "trout"
     ],
-    "notes": "Electric hookups on 110 of 117 inspected sites. Max RV ~90 ft. Battle Run Campground is conveniently located just south of Summersville, West Virginia, on the shores of the largest lake in the state. Superb water quality and sheer sandstone cliffs make Summersville Lake a popular destination for outdoor enthusiasts. ·. Climate: NOAA 1991–2020 (Summersville Lake, WV, 1 mi away).",
+    "notes": "Electric hookups on 110 of 117 inspected sites. Max RV ~90 ft. Battle Run Campground is conveniently located just south of Summersville, West Virginia, on the shores of the largest lake in the state. Superb water quality and sheer sandstone cliffs make Summersville Lake a popular destination for outdoor enthusiasts. Climate: NOAA 1991–2020 (Summersville Lake, WV, 1 mi away).",
     "ridbFacilityId": "233422",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233422",
     "lat": 38.2217,
@@ -1957,7 +1957,7 @@ export const FEDERAL_PARKS: Park[] = [
       "hike",
       "fish"
     ],
-    "notes": "Electric hookups on 13 of 81 inspected sites. Max RV ~90 ft. The Seneca Shadows Campground overlooks Seneca Rocks and is surrounded by mountains on both the east and west. Hiking and nature study at Seneca Rocks are just a couple of the popular activities in the area. The North Fork South Branch Potomac River is. Climate: NOAA 1991–2020 (Franklin 2 NE, WV, 11 mi away).",
+    "notes": "Electric hookups on 13 of 81 inspected sites. Max RV ~90 ft. The Seneca Shadows Campground overlooks Seneca Rocks and is surrounded by mountains on both the east and west. Hiking and nature study at Seneca Rocks are just a couple of the popular activities in the area. Climate: NOAA 1991–2020 (Franklin 2 NE, WV, 11 mi away).",
     "ridbFacilityId": "232095",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232095",
     "lat": 38.8222,
@@ -2032,7 +2032,7 @@ export const FEDERAL_PARKS: Park[] = [
       "beach",
       "trout"
     ],
-    "notes": "Electric hookups on 11 of 52 inspected sites. Max RV ~99 ft. Trout Pond · Area boasts two bodies of water, Rock Cliff Lake and Trout Pond. Relax on a sandy mountain beach or fish for stocked trout while relaxing along the cool waters of Rock Cliff Lake. Trout Pond, home to native Brook trout, is the only natural lake. Climate: NOAA 1991–2020 (Lost Rvr, WV, 3 mi away).",
+    "notes": "Electric hookups on 11 of 52 inspected sites. Max RV ~99 ft. Trout Pond Recreation Area boasts two bodies of water, Rock Cliff Lake and Trout Pond. Relax on a sandy mountain beach or fish for stocked trout while relaxing along the cool waters of Rock Cliff Lake. Climate: NOAA 1991–2020 (Lost Rvr, WV, 3 mi away).",
     "ridbFacilityId": "232162",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232162",
     "lat": 38.9528,
@@ -2108,7 +2108,7 @@ export const FEDERAL_PARKS: Park[] = [
       "bird",
       "trout"
     ],
-    "notes": "Full hookups (34 W/E/S, 109 electric of 156 sites). Max RV ~75 ft. Gerald Freeman Camp is nestled in the headwaters of Sutton Lake in central West Virginia, 70 miles north of Charleston. The area provides a wide variety of recreational activities, including boating, swimming, fishing and hiking. · Anglers find plentiful. Climate: NOAA 1991–2020 (Sutton Lake, WV, 8 mi away).",
+    "notes": "Full hookups (34 W/E/S, 109 electric of 156 sites). Max RV ~75 ft. Gerald Freeman Camp is nestled in the headwaters of Sutton Lake in central West Virginia, 70 miles north of Charleston. The area provides a wide variety of recreational activities, including boating, swimming, fishing and hiking. Climate: NOAA 1991–2020 (Sutton Lake, WV, 8 mi away).",
     "ridbFacilityId": "233678",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233678",
     "lat": 38.68,
@@ -2180,7 +2180,7 @@ export const FEDERAL_PARKS: Park[] = [
       "fish",
       "trout"
     ],
-    "notes": "Electric hookups on 26 of 50 inspected sites. Max RV ~99 ft. The Stuart Campground and · Area is set in a mixed forest along the banks of the Shavers Fork River. The river provides excellent fishing and is regularly stocked with trout. Hiking trails lead to outstanding overlooks, local caves and Blackwater Falls. It is. Climate: NOAA 1991–2020 (Elkins Randolph Co AP, WV, 5 mi away).",
+    "notes": "Electric hookups on 26 of 50 inspected sites. Max RV ~99 ft. The Stuart Campground and Recreation Area is set in a mixed forest along the banks of the Shavers Fork River. The river provides excellent fishing and is regularly stocked with trout. Hiking trails lead to outstanding overlooks, local caves and Blackwater Falls. Climate: NOAA 1991–2020 (Elkins Randolph Co AP, WV, 5 mi away).",
     "ridbFacilityId": "232007",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232007",
     "lat": 38.9175,
@@ -2253,7 +2253,7 @@ export const FEDERAL_PARKS: Park[] = [
       "boat",
       "bird"
     ],
-    "notes": "Full hookups (131 W/E/S, 200 electric of 200 sites). Max RV ~98 ft. Head to Bulltown Campground to experience the scenery and historic significance of this central West Virginia region. The large campground is on the edge of Burnsville Lake, just beside the Bulltown Historic Area. This spot occupies the site of a Civil War. Climate: NOAA 1991–2020 (Sutton Lake, WV, 11 mi away).",
+    "notes": "Full hookups (131 W/E/S, 200 electric of 200 sites). Max RV ~98 ft. Head to Bulltown Campground to experience the scenery and historic significance of this central West Virginia region. The large campground is on the edge of Burnsville Lake, just beside the Bulltown Historic Area. Climate: NOAA 1991–2020 (Sutton Lake, WV, 11 mi away).",
     "ridbFacilityId": "233443",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233443",
     "lat": 38.7917,
@@ -2326,7 +2326,7 @@ export const FEDERAL_PARKS: Park[] = [
       "bird",
       "horse"
     ],
-    "notes": "Electric hookups on 6 of 16 inspected sites. Max RV ~35 ft. Horseshoe · Area is located in north-central West Virginia, 7 miles from the town of St. George. The campground is tucked in a valley along Horseshoe Run, providing excellent opportunities for fishing, wildlife viewing, and relaxing beside the creek in the. Climate: NOAA 1991–2020 (Parsons 3 SE, WV, 8 mi away).",
+    "notes": "Electric hookups on 6 of 16 inspected sites. Max RV ~35 ft. Horseshoe Recreation Area is located in north-central West Virginia, 7 miles from the town of St. George. Climate: NOAA 1991–2020 (Parsons 3 SE, WV, 8 mi away).",
     "ridbFacilityId": "232006",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232006",
     "lat": 39.1803,
@@ -2401,7 +2401,7 @@ export const FEDERAL_PARKS: Park[] = [
       "boat",
       "horse"
     ],
-    "notes": "Electric hookups on 158 of 168 inspected sites (some with water). Max RV ~80 ft. East Fork Campground is located on the shores of East Lynn Lake on the East Fork of Twelvepole Creek, near East Lynn, WV. Visitors come to East Fork for camping, boating, water-skiing, fishing, hiking, hunting and picnicking. · East Lynn Lake stretches 12. Climate: NOAA 1991–2020 (Dunlow 1 SW, WV, 11 mi away).",
+    "notes": "Electric hookups on 158 of 168 inspected sites (some with water). Max RV ~80 ft. East Fork Campground is located on the shores of East Lynn Lake on the East Fork of Twelvepole Creek, near East Lynn, WV. Visitors come to East Fork for camping, boating, water-skiing, fishing, hiking, hunting and picnicking. Climate: NOAA 1991–2020 (Dunlow 1 SW, WV, 11 mi away).",
     "ridbFacilityId": "233493",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233493",
     "lat": 38.0932,
@@ -2475,7 +2475,7 @@ export const FEDERAL_PARKS: Park[] = [
       "boat",
       "horse"
     ],
-    "notes": "Electric hookups on 68 of 69 inspected sites. Max RV ~72 ft. The Robert W. Craig Campground is located off West Virginia State Highway Route 46, five miles from Elk Garden, West Virginia. The campground is located very close to Jennings Randolph Lake which provides many recreational opportunities including boating. Climate: NOAA 1991–2020 (Keyser 2 SSW, WV, 6 mi away).",
+    "notes": "Electric hookups on 68 of 69 inspected sites. Max RV ~72 ft. The Robert W. Craig Campground is located off West Virginia State Highway Route 46, five miles from Elk Garden, West Virginia. Climate: NOAA 1991–2020 (Keyser 2 SSW, WV, 6 mi away).",
     "ridbFacilityId": "233604",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/233604",
     "lat": 39.4168,
@@ -2547,7 +2547,7 @@ export const FEDERAL_PARKS: Park[] = [
       "fish",
       "boat"
     ],
-    "notes": "Electric hookups on 49 of 49 inspected sites (some with water). Max RV ~50 ft. Watsadler Campground is a 36 acre site consisting of a relatively dense cover of pine and mixed hardwoods. The area is open year-round and is one of Hartwell’s most popular camping destinations. The site presently offers camping and boat launching facilities. Climate: NOAA 1991–2020 (Hartwell DAM, GA, 0 mi away).",
+    "notes": "Electric hookups on 49 of 49 inspected sites (some with water). Max RV ~50 ft. Watsadler Campground is a 36 acre site consisting of a relatively dense cover of pine and mixed hardwoods. The area is open year-round and is one of Hartwell’s most popular camping destinations. Climate: NOAA 1991–2020 (Hartwell DAM, GA, 0 mi away).",
     "ridbFacilityId": "232735",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232735",
     "lat": 34.3439,
@@ -2619,7 +2619,7 @@ export const FEDERAL_PARKS: Park[] = [
       "fish",
       "horse"
     ],
-    "notes": "Electric hookups on 5 of 8 inspected sites (some with water). Max RV ~60 ft. Located in the northern Georgia mountains, far from civilization, Willis Knob Horse Campground is one of the Chattahoochee-Oconee National Forests most beloved horse-lover hideaways. The campground features equestrian camping, riding and hiking trails and. Climate: NOAA 1991–2020 (Long Creek, SC, 9 mi away).",
+    "notes": "Electric hookups on 5 of 8 inspected sites (some with water). Max RV ~60 ft. Located in the northern Georgia mountains, far from civilization, Willis Knob Horse Campground is one of the Chattahoochee-Oconee National Forests most beloved horse-lover hideaways. Climate: NOAA 1991–2020 (Long Creek, SC, 9 mi away).",
     "ridbFacilityId": "234374",
     "bookingUrl": "https://www.recreation.gov/camping/campgrounds/234374",
     "lat": 34.8994,

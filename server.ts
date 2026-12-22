@@ -15,6 +15,70 @@ const ALLOWED_RIDB_STATES = new Set(['NC', 'VA', 'SC', 'TN', 'WV', 'GA']);
 const RIDB_BASE_URL = 'https://ridb.recreation.gov/api/v1';
 const DURHAM_LAT = 35.994;
 const DURHAM_LNG = -78.8986;
+const NOAA_INVENTORY_URL =
+  'https://www.ncei.noaa.gov/data/normals-monthly/1991-2020/doc/inventory_30yr.txt';
+const NOAA_NORMALS_URL = 'https://www.ncei.noaa.gov/access/services/data/v1';
+
+interface NoaaStation {
+  id: string;
+  lat: number;
+  lng: number;
+  elevM: number;
+  state: string;
+  name: string;
+}
+
+let cachedNoaaStations: NoaaStation[] | null = null;
+let noaaInventoryInFlight: Promise<NoaaStation[]> | null = null;
+const cachedStationNormals = new Map<string, [number, number][]>();
+
+function formatNoaaStationName(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/(\d+)([a-z]+)/g, '$1 $2')
+    .replace(/\b([a-z])/g, (ch) => ch.toUpperCase())
+    .replace(/\b(Ap|Wtp|Wfo|N|S|E|W|Ne|Nw|Se|Sw|Nne|Nnw|Sse|Ssw|Ene|Ese|Wnw|Wsw)\b/g, (m) =>
+      m.toUpperCase()
+    );
+}
+
+async function getNoaaStations(): Promise<NoaaStation[]> {
+  if (cachedNoaaStations) return cachedNoaaStations;
+  if (noaaInventoryInFlight) return noaaInventoryInFlight;
+
+  noaaInventoryInFlight = (async () => {
+    const res = await fetch(NOAA_INVENTORY_URL, { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw new Error(`NOAA inventory returned HTTP ${res.status}`);
+    const text = await res.text();
+    const parsed = text
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .filter((line) => !line.startsWith('US1'))
+      .map((line) => ({
+        id: line.slice(0, 11).trim(),
+        lat: Number(line.slice(12, 20).trim()),
+        lng: Number(line.slice(21, 30).trim()),
+        elevM: Number(line.slice(31, 37).trim()),
+        state: line.slice(38, 40).trim(),
+        name: line.slice(41, 71).trim(),
+      }))
+      .filter(
+        (s) =>
+          Boolean(s.id) &&
+          Number.isFinite(s.lat) &&
+          Number.isFinite(s.lng) &&
+          Number.isFinite(s.elevM) &&
+          s.elevM <= 1450 &&
+          /^[A-Z]{2}$/.test(s.state)
+      );
+    cachedNoaaStations = parsed;
+    return parsed;
+  })().finally(() => {
+    noaaInventoryInFlight = null;
+  });
+
+  return noaaInventoryInFlight;
+}
 
 function stripHtmlPlain(input: unknown): string {
   if (typeof input !== 'string') return '';
@@ -336,7 +400,7 @@ async function start() {
           const estDriveHours = Math.max(0.2, Math.round(((miles * 1.22) / 52) * 10) / 10);
           const rawDesc = stripHtmlPlain(row.FacilityDescription)
             .replace(/^Overview\s+/, '')
-            .replace(/\s+Recreation\s+(?=[A-Z])/g, ' · ');
+            .replace(/\s+Recreation\s+(?!(?:Area|Site|Center)\b)(?=[A-Z])/g, ' · ');
           return {
             facilityId,
             name,
@@ -468,6 +532,106 @@ async function start() {
       });
     } catch {
       res.status(502).json({ error: 'Unable to load campsite details from Recreation.gov.' });
+    }
+  });
+
+  // --- NOAA 1991-2020 Monthly Climate Normals Lookup (keyless) ---
+  app.get('/api/climate/normals', async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < 24 ||
+      lat > 50 ||
+      lng < -126 ||
+      lng > -66
+    ) {
+      res.status(400).json({ error: 'lat and lng must be valid US coordinates.' });
+      return;
+    }
+
+    try {
+      const stations = await getNoaaStations();
+      const nearest = stations
+        .map((s) => ({
+          ...s,
+          distanceMiles: haversineMiles(lat, lng, s.lat, s.lng),
+        }))
+        .sort((a, b) => a.distanceMiles - b.distanceMiles)
+        .slice(0, 6);
+
+      const milesFromDurham = Math.round(haversineMiles(DURHAM_LAT, DURHAM_LNG, lat, lng));
+      const estDriveHours = Math.max(0.2, Math.round(((milesFromDurham * 1.18) / 56) * 10) / 10);
+
+      for (const st of nearest) {
+        const cached = cachedStationNormals.get(st.id);
+        if (cached) {
+          res.json({
+            stationId: st.id,
+            stationLabel: `${formatNoaaStationName(st.name)}, ${st.state}`,
+            distanceMiles: Math.max(1, Math.round(st.distanceMiles)),
+            milesFromDurham,
+            estDriveHours,
+            temps: cached,
+          });
+          return;
+        }
+      }
+
+      const endpoint = new URL(NOAA_NORMALS_URL);
+      endpoint.searchParams.set('dataset', 'normals-monthly-1991-2020');
+      endpoint.searchParams.set('stations', nearest.map((s) => s.id).join(','));
+      endpoint.searchParams.set('dataTypes', 'MLY-TMAX-NORMAL,MLY-TMIN-NORMAL');
+      endpoint.searchParams.set('format', 'json');
+
+      const upstream = await fetch(endpoint.toString(), {
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!upstream.ok) {
+        res.status(502).json({ error: 'NOAA climate service returned an error.' });
+        return;
+      }
+
+      const rows = (await upstream.json()) as Array<Record<string, unknown>>;
+      const byStation = new Map<string, Array<[number, number] | null>>();
+      for (const row of Array.isArray(rows) ? rows : []) {
+        const sid = typeof row.STATION === 'string' ? row.STATION : '';
+        if (!sid) continue;
+        if (!byStation.has(sid)) byStation.set(sid, Array(12).fill(null));
+        const m = Number(row.DATE) - 1;
+        const rawH = typeof row['MLY-TMAX-NORMAL'] === 'string' ? row['MLY-TMAX-NORMAL'].trim() : '';
+        const rawL = typeof row['MLY-TMIN-NORMAL'] === 'string' ? row['MLY-TMIN-NORMAL'].trim() : '';
+        if (!rawH || !rawL || m < 0 || m > 11) continue;
+        const h = Math.round(Number(rawH));
+        const l = Math.round(Number(rawL));
+        if (!Number.isFinite(h) || !Number.isFinite(l) || h < 10 || h > 115 || l < -15 || l > 95 || h < l) {
+          continue;
+        }
+        byStation.get(sid)![m] = [h, l];
+      }
+
+      for (const st of nearest) {
+        const arr = byStation.get(st.id);
+        if (arr && !arr.some((cell) => cell === null)) {
+          const valid = arr as [number, number][];
+          cachedStationNormals.set(st.id, valid);
+          res.json({
+            stationId: st.id,
+            stationLabel: `${formatNoaaStationName(st.name)}, ${st.state}`,
+            distanceMiles: Math.max(1, Math.round(st.distanceMiles)),
+            milesFromDurham,
+            estDriveHours,
+            temps: valid,
+          });
+          return;
+        }
+      }
+
+      res.status(404).json({ error: 'No nearby NOAA 1991-2020 temperature station found.' });
+    } catch {
+      res.status(502).json({ error: 'Unable to reach NOAA climate normals right now.' });
     }
   });
 

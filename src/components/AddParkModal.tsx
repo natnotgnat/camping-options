@@ -11,6 +11,7 @@ import type {
 } from '../types/park';
 import { ACTIVITY_META, DURHAM_HOME, MONTHS } from '../data/parks';
 import { RidbDiscoveryPanel } from './RidbDiscoveryPanel';
+import { GooglePlacesDiscoveryPanel } from './GooglePlacesDiscoveryPanel';
 
 interface AddParkModalProps {
   existingParks: Park[];
@@ -37,7 +38,7 @@ const REGION_OFFSET: Record<Region, number> = {
 const ALL_ACTIVITIES = Object.keys(ACTIVITY_META) as ActivityKey[];
 
 export function AddParkModal({ existingParks, onClose, onAdd }: AddParkModalProps) {
-  const [tab, setTab] = useState<'manual' | 'ridb'>('ridb');
+  const [tab, setTab] = useState<'google' | 'ridb' | 'manual'>('google');
   const [name, setName] = useState('');
   const [state, setState] = useState<StateCode>('NC');
   const [region, setRegion] = useState<Region>('Mountains');
@@ -125,7 +126,7 @@ export function AddParkModal({ existingParks, onClose, onAdd }: AddParkModalProp
               Add campground
             </h2>
             <p className="text-xs text-muted">
-              Import federal parks from Recreation.gov or add any spot manually.
+              Search Google Maps for private RV parks, browse Recreation.gov, or add a spot manually.
             </p>
           </div>
           <button
@@ -138,7 +139,18 @@ export function AddParkModal({ existingParks, onClose, onAdd }: AddParkModalProp
           </button>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-line bg-canvas p-1 text-sm">
+        <div className="mt-3 grid grid-cols-3 gap-1 rounded-lg border border-line bg-canvas p-1 text-xs sm:text-sm">
+          <button
+            type="button"
+            onClick={() => setTab('google')}
+            className={`h-9 rounded-md font-medium transition-colors cursor-pointer ${
+              tab === 'google'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-muted hover:text-ink'
+            }`}
+          >
+            Google Maps
+          </button>
           <button
             type="button"
             onClick={() => setTab('ridb')}
@@ -163,7 +175,13 @@ export function AddParkModal({ existingParks, onClose, onAdd }: AddParkModalProp
           </button>
         </div>
 
-        {tab === 'ridb' ? (
+        {tab === 'google' ? (
+          <GooglePlacesDiscoveryPanel
+            existingParks={existingParks}
+            onAddPark={onAdd}
+            onDone={onClose}
+          />
+        ) : tab === 'ridb' ? (
           <RidbDiscoveryPanel
             existingParks={existingParks}
             onAddPark={onAdd}

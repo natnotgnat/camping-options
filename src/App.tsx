@@ -887,7 +887,7 @@ export function App() {
         {/* Quiet Data Notes Footer */}
         <footer className="border-t border-line-soft pt-4 pb-6 text-[11px] leading-relaxed text-faint">
           <p>
-            Climate normals: NOAA 1991–2020 station data across NC, VA, SC, TN, WV, and GA · Federal campgrounds (USACE, National Forest, NPS) verified via Recreation.gov with electric or full hookups and pre-pinned coordinates · Private &amp; coastal spots include estimated drive times and nearest-station normals.
+            Climate normals: NOAA 1991–2020 station data across all parks in NC, VA, SC, TN, WV, and GA · State Parks link to official state portals, federal campgrounds link to Recreation.gov, and private parks can be searched via Google Maps with automatic NOAA weather matching.
           </p>
           <p className="mt-1">
             Verify western NC mountain campground status before booking — Hurricane Helene (Sept 2024) recovery is ongoing.

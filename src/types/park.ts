@@ -108,6 +108,9 @@ export type BookingSystem =
   | 'nc_sp'
   | 'va_sp'
   | 'sc_sp'
+  | 'tn_sp'
+  | 'wv_sp'
+  | 'ga_sp'
   | 'nps'
   | 'private'
   | 'jellystone';
@@ -165,4 +168,13 @@ export interface RidbCampsiteSummary {
   electricSites: number;
   maxRvLength: number;
   activities: ActivityKey[];
+}
+
+export interface ClimateNormalsResult {
+  stationId: string;
+  stationLabel: string;
+  distanceMiles: number;
+  milesFromDurham: number;
+  estDriveHours: number;
+  temps: [number, number][];
 }

@@ -46,10 +46,14 @@ export const DEFAULT_RIG_PRESETS: RigProfile[] = [
 ];
 
 export function getBookingInfo(park: Park): BookingInfo {
+  const safeHttpsUrl =
+    typeof park.bookingUrl === 'string' && /^https:\/\/[^\s]+$/i.test(park.bookingUrl.trim())
+      ? park.bookingUrl.trim()
+      : null;
+
   const safeDirectRecGov =
-    typeof park.bookingUrl === 'string' &&
-    park.bookingUrl.startsWith('https://www.recreation.gov/')
-      ? park.bookingUrl
+    safeHttpsUrl && safeHttpsUrl.startsWith('https://www.recreation.gov/')
+      ? safeHttpsUrl
       : null;
 
   if (park.type === 'nps' || safeDirectRecGov) {
@@ -64,30 +68,34 @@ export function getBookingInfo(park: Park): BookingInfo {
   if (park.type === 'jellystone') {
     return {
       system: 'jellystone',
-      label: 'Search site',
-      url: `https://www.google.com/search?q=${encodeURIComponent(
-        `${park.name} ${park.state} RV reservations`
-      )}`,
+      label: safeHttpsUrl ? 'Park site' : 'Search site',
+      url:
+        safeHttpsUrl ||
+        `https://www.google.com/search?q=${encodeURIComponent(
+          `${park.name} ${park.state} RV reservations`
+        )}`,
       campflareSupported: false,
-      isSearchFallback: true,
+      isSearchFallback: !safeHttpsUrl,
     };
   }
   if (park.type === 'private') {
     return {
       system: 'private',
-      label: 'Search site',
-      url: `https://www.google.com/search?q=${encodeURIComponent(
-        `${park.name} ${park.state} campground reservations`
-      )}`,
+      label: safeHttpsUrl ? 'Park site' : 'Search site',
+      url:
+        safeHttpsUrl ||
+        `https://www.google.com/search?q=${encodeURIComponent(
+          `${park.name} ${park.state} campground reservations`
+        )}`,
       campflareSupported: false,
-      isSearchFallback: true,
+      isSearchFallback: !safeHttpsUrl,
     };
   }
   if (park.state === 'VA') {
     return {
       system: 'va_sp',
       label: 'ReserveVA Parks',
-      url: 'https://reservevaparks.com/web/',
+      url: safeHttpsUrl || 'https://reservevaparks.com/web/',
       campflareSupported: true,
       isSearchFallback: false,
     };
@@ -96,26 +104,42 @@ export function getBookingInfo(park: Park): BookingInfo {
     return {
       system: 'sc_sp',
       label: 'Reserve SC Parks',
-      url: 'https://reserve.southcarolinaparks.com/',
+      url: safeHttpsUrl || 'https://reserve.southcarolinaparks.com/',
       campflareSupported: true,
       isSearchFallback: false,
     };
   }
-  if (park.state === 'TN' || park.state === 'WV' || park.state === 'GA') {
+  if (park.state === 'TN') {
     return {
-      system: 'private',
-      label: 'Search site',
-      url: `https://www.google.com/search?q=${encodeURIComponent(
-        `${park.name} ${park.state} state park camping reservations`
-      )}`,
+      system: 'tn_sp',
+      label: 'TN State Parks',
+      url: safeHttpsUrl || 'https://reserve.tnstateparks.com/',
+      campflareSupported: true,
+      isSearchFallback: false,
+    };
+  }
+  if (park.state === 'WV') {
+    return {
+      system: 'wv_sp',
+      label: 'WV State Parks',
+      url: safeHttpsUrl || 'https://wvstateparks.com/',
       campflareSupported: false,
-      isSearchFallback: true,
+      isSearchFallback: false,
+    };
+  }
+  if (park.state === 'GA') {
+    return {
+      system: 'ga_sp',
+      label: 'GA ReserveAmerica',
+      url: safeHttpsUrl || 'https://gastateparks.reserveamerica.com/',
+      campflareSupported: true,
+      isSearchFallback: false,
     };
   }
   return {
     system: 'nc_sp',
     label: 'NC ReserveAmerica',
-    url: 'https://northcarolinastateparks.reserveamerica.com/',
+    url: safeHttpsUrl || 'https://northcarolinastateparks.reserveamerica.com/',
     campflareSupported: true,
     isSearchFallback: false,
   };
