@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RV Camping Planner — Durham, NC</title>
+<style>
+:root {
+  --bg:#ffffff;--bg2:#f8fafc;--bg3:#f1f5f9;
+  --text:#0f172a;--text2:#475569;--text3:#94a3b8;
+  --border:rgba(0,0,0,0.1);--border2:rgba(0,0,0,0.06);
+  --warm:#c2410c;--cool:#1d4ed8;
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#0f172a;--bg2:#1e293b;--bg3:#070e1a;--text:#f1f5f9;--text2:#94a3b8;--text3:#475569;--border:rgba(255,255,255,0.1);--border2:rgba(255,255,255,0.05);--warm:#fb923c;--cool:#60a5fa;}
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg3);color:var(--text);min-height:100vh}
+.app{max-width:1200px;margin:0 auto;padding:16px}
+.header{margin-bottom:12px}
+.header h1{font-size:18px;font-weight:600;margin-bottom:2px}
+.header p{font-size:12px;color:var(--text2)}
+.controls{background:var(--bg);border:.5px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.ctrl-label{font-size:11px;color:var(--text2);display:block;margin-bottom:3px}
+.slider-row{display:flex;align-items:center;gap:7px}
+input[type=range]{width:88px;cursor:pointer}
+#maxH{accent-color:var(--warm)}#minL{accent-color:var(--cool)}
+.val{font-size:13px;font-weight:600;min-width:38px}
+.divv{width:1px;height:38px;background:var(--border)}
+select{font-size:12px;color:var(--text);background:var(--bg);border:.5px solid var(--border);border-radius:6px;padding:5px 8px;cursor:pointer}
+.reset-btn{font-size:11px;color:var(--text3);background:var(--bg);border:.5px solid var(--border);border-radius:6px;padding:5px 10px;cursor:pointer;white-space:nowrap;transition:color .1s,border-color .1s}
+.reset-btn:hover{color:var(--text);border-color:var(--text3)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:11px;color:var(--text2);margin-bottom:10px}
+.lswatch{width:11px;height:11px;border-radius:2px;display:inline-block;vertical-align:middle;margin-right:3px}
+.lhint{margin-left:auto;color:var(--text3)}
+.grid-wrap{background:var(--bg);border:.5px solid var(--border);border-radius:10px;overflow:hidden}
+.grid-scroll{overflow-y:auto;max-height:490px;overflow-x:auto}
+table{border-collapse:collapse;min-width:100%}
+thead th{position:sticky;top:0;background:var(--bg);z-index:5;padding:7px 3px;font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;border-bottom:.5px solid var(--border);white-space:nowrap}
+th.tname{text-align:left;padding-left:14px;min-width:192px}
+th.tmeta{min-width:58px;text-align:center}
+th.tmon{min-width:40px;cursor:pointer;user-select:none;text-align:center;transition:background .1s,color .1s}
+th.tmon:hover,th.tmon.hl{color:var(--text);background:var(--bg2)}
+th.tsum{min-width:48px;text-align:center}
+th.tacts{min-width:150px;text-align:left;padding-left:8px;padding-right:12px}
+tbody tr{cursor:pointer;border-bottom:.5px solid var(--border2);transition:background .08s}
+tbody tr:nth-child(even) td{background:var(--bg2)}
+tbody tr:hover td{background:color-mix(in srgb,var(--bg2) 80%,#93c5fd 20%)!important}
+tbody tr.sel td{background:color-mix(in srgb,var(--bg2) 70%,#3b82f6 30%)!important}
+tbody td{padding:3px 3px}
+td.tname{padding:4px 8px 4px 14px;font-size:12px;color:var(--text);min-width:192px}
+tr.home td.tname{color:var(--text3);font-style:italic}
+tr.limited td.tname{color:#d97706}
+td.tmeta{font-size:11px;text-align:center;padding:3px 6px}
+td.tmon{text-align:center}
+td.tsum{text-align:center}
+td.tacts{padding:2px 8px;min-width:150px}
+.cell{width:34px;height:28px;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0 auto;font-size:9px;font-weight:600;line-height:1.15;border:2px solid transparent}
+.cell.hl{border-color:rgba(255,255,255,.55)}
+.score{font-size:15px;font-weight:700}
+.denom{font-size:10px;color:var(--text3)}
+.tag{display:inline-block;font-size:10px;font-weight:500;padding:1px 5px;border-radius:3px;margin:1px 1px;white-space:nowrap}
+.tag-hike{background:#dcfce7;color:#166534}
+.tag-swim{background:#dbeafe;color:#1e40af}
+.tag-fish{background:#e0f2fe;color:#0369a1}
+.tag-kayak{background:#f0fdf4;color:#15803d}
+.tag-bike{background:#fef9c3;color:#854d0e}
+.tag-boat{background:#eff6ff;color:#1d4ed8}
+.tag-beach{background:#fff7ed;color:#c2410c}
+.tag-bird{background:#fdf4ff;color:#7e22ce}
+.tag-horse{background:#fef3c7;color:#92400e}
+.tag-waterfall{background:#ecfeff;color:#0e7490}
+@media(prefers-color-scheme:dark){
+  .tag-hike{background:#14532d;color:#86efac}
+  .tag-swim{background:#1e3a8a;color:#93c5fd}
+  .tag-fish{background:#0c4a6e;color:#7dd3fc}
+  .tag-kayak{background:#14532d;color:#6ee7b7}
+  .tag-bike{background:#422006;color:#fde68a}
+  .tag-boat{background:#1e3a8a;color:#bfdbfe}
+  .tag-beach{background:#431407;color:#fdba74}
+  .tag-bird{background:#4a044e;color:#d8b4fe}
+  .tag-horse{background:#451a03;color:#fcd34d}
+  .tag-waterfall{background:#083344;color:#67e8f9}
+}
+.hookup-badge{display:inline-block;font-size:10px;font-weight:500;padding:1px 5px;border-radius:3px;margin-left:5px;background:#f0fdf4;color:#166534;vertical-align:middle}
+@media(prefers-color-scheme:dark){.hookup-badge{background:#14532d;color:#86efac}}
+.hookup-badge.full{background:#eff6ff;color:#1d4ed8}
+@media(prefers-color-scheme:dark){.hookup-badge.full{background:#1e3a8a;color:#93c5fd}}
+.hookup-badge.lim{background:#fef9c3;color:#854d0e}
+@media(prefers-color-scheme:dark){.hookup-badge.lim{background:#422006;color:#fde68a}}
+.hookup-badge.priv{background:#fdf4ff;color:#7e22ce}
+@media(prefers-color-scheme:dark){.hookup-badge.priv{background:#4a044e;color:#d8b4fe}}
+.hookup-badge.jelly{background:#fefce8;color:#a16207}
+@media(prefers-color-scheme:dark){.hookup-badge.jelly{background:#422006;color:#fef08a}}
+tr.jellystone-row td{border-left:2px solid #fde047}
+tr.jellystone-row.sel td{border-left:2px solid #eab308}
+tr.private-row td{border-left:2px solid #e9d5ff}
+tr.private-row.sel td{border-left:2px solid #a855f7}
+tr.closed-row td.tname{opacity:0.6}
+.detail{background:var(--bg);border:.5px solid var(--border);border-radius:10px;margin-top:12px;padding:14px 16px;display:none}
+.detail.open{display:block}
+.det-hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.det-left{flex:1}
+.det-title{font-size:15px;font-weight:600}
+.det-sub{font-size:12px;color:var(--text2);margin-top:2px}
+.det-months{font-size:12px;color:var(--text2);margin-top:3px}
+.det-tags{margin-top:8px}
+.det-notes{font-size:11px;color:var(--text2);margin-top:8px;line-height:1.55;max-width:700px}
+.close-btn{background:none;border:.5px solid var(--border);border-radius:6px;padding:4px 10px;color:var(--text2);cursor:pointer;font-size:12px;flex-shrink:0}
+.close-btn:hover{background:var(--bg2)}
+.chart-wrap{position:relative;height:180px}
+.empty{text-align:center;padding:40px 20px;color:var(--text3);font-size:13px}
+
+.price-badge{font-size:11px;font-weight:600;color:var(--text3);margin-left:4px;vertical-align:middle;letter-spacing:0.03em}
+.season-tag{font-size:10px;color:var(--text3);margin-left:4px;vertical-align:middle}
+
+.data-note{font-size:10px;color:var(--text3);text-align:right;margin-top:6px;padding:0 4px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>RV camping planner</h1>
+    <p>Roo 183 &nbsp;·&nbsp; Durham, NC &nbsp;·&nbsp; Electric hookup sites &nbsp;·&nbsp; ≤ 4 hour drive radius</p>
+  </div>
+  <div class="controls">
+    <div>
+      <span class="ctrl-label">AC limit — avg high above this is too hot</span>
+      <div class="slider-row">
+        <input type="range" id="maxH" min="75" max="100" value="85" step="1">
+        <span class="val" id="maxHV" style="color:var(--warm);">85°F</span>
+      </div>
+    </div>
+    <div>
+      <span class="ctrl-label">Heat limit — avg low below this is too cold</span>
+      <div class="slider-row">
+        <input type="range" id="minL" min="20" max="55" value="40" step="1">
+        <span class="val" id="minLV" style="color:var(--cool);">40°F</span>
+      </div>
+    </div>
+    <div class="divv"></div>
+    <select id="stateF">
+      <option value="">All states</option>
+      <option>NC</option><option>VA</option><option>SC</option>
+    </select>
+    <select id="regionF">
+      <option value="">All regions</option>
+      <option>Mountains</option><option>Foothills</option><option>Piedmont</option>
+      <option>Coastal Plain</option><option>Coast</option>
+    </select>
+    <select id="driveF">
+      <option value="4">Drive: any (≤ 4h)</option>
+      <option value="1">≤ 1h</option><option value="1.5">≤ 1.5h</option>
+      <option value="2">≤ 2h</option><option value="2.5">≤ 2.5h</option>
+      <option value="3">≤ 3h</option>
+    </select>
+    <select id="actF">
+      <option value="">All activities</option>
+      <option value="hike">Hiking</option><option value="swim">Swimming</option>
+      <option value="fish">Fishing</option><option value="kayak">Kayaking</option>
+      <option value="boat">Boating</option><option value="bike">Biking</option>
+      <option value="beach">Beach</option><option value="bird">Birding</option>
+      <option value="waterfall">Waterfall</option><option value="horse">Horse trails</option><option value="trout">Trout fishing</option>
+    </select>
+    <select id="hookF">
+      <option value="">All hookup types</option>
+      <option value="full">Full hookup (W/E/S) only</option>
+      <option value="ok">Exclude limited sites</option>
+    </select>
+
+    <select id="rvlenF">
+      <option value="0">Any RV size</option>
+      <option value="30">≤ 30 ft fits</option>
+      <option value="35">≤ 35 ft fits</option>
+      <option value="40">≤ 40 ft fits</option>
+    </select>
+    <select id="typeF">
+      <option value="">All types</option>
+      <option value="state">State &amp; federal parks only</option>
+      <option value="private">Private + Jellystone</option>
+      <option value="jellystone">Jellystone only</option>
+    </select>
+    <select id="sortF">
+      <option value="season">Sort: best season</option>
+      <option value="drive">Sort: drive time</option>
+      <option value="name">Sort: name</option>
+    </select>
+    <button id="resetF" class="reset-btn" title="Reset all filters">Reset</button>
+  </div>
+  <div class="legend">
+    <span style="font-weight:500;">Legend:</span>
+    <span><span class="lswatch" style="background:#7f1d1d;"></span>Very hot</span>
+    <span><span class="lswatch" style="background:#c2410c;"></span>Too hot</span>
+    <span><span class="lswatch" style="background:#166534;"></span>Ideal</span>
+    <span><span class="lswatch" style="background:#854d0e;"></span>Marginal</span>
+    <span><span class="lswatch" style="background:#1e40af;"></span>Too cold</span>
+    <span><span class="lswatch" style="background:#1e3a8a;"></span>Very cold</span>
+    <span style="border-left:3px solid #e9d5ff;padding-left:5px;">Private campground</span>
+    <span style="border-left:3px solid #fde047;padding-left:5px;">🐻 Jellystone</span>
+    <span class="lhint">Click row → detail &amp; chart &nbsp;·&nbsp; Click month header → highlight column</span>
+  </div>
+  <div class="grid-wrap">
+    <div class="grid-scroll">
+      <table id="grid">
+        <thead id="grid-head"></thead>
+        <tbody id="grid-body"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="data-note">NC temps: NOAA station data (Excel) · Out-of-state/private: NOAA 1991–2020 normals by elevation zone · Removed: Caesars Head SC, Pilot Mountain NC (no hookups), Gorges SP NC, Table Rock SC, Assateague MD, Deep Creek MD, Hart GA, Tugaloo GA (all &gt;4h from 27713) · Private parks shown with purple left border · Added coastal parks use approximate nearest-station normals and estimated drive times; Camp Hatteras (Rodanthe) and the Cape Hatteras NS campgrounds south of Oregon Inlet are &gt;4h and not included · ⚠️ Verify western NC mountain campground status before booking — Hurricane Helene (Sept 2024) recovery ongoing</div>
+  <div class="detail" id="detail">
+    <div class="det-hdr">
+      <div class="det-left">
+        <div class="det-title" id="det-name"></div>
+        <div class="det-sub" id="det-meta"></div>
+        <div class="det-sub" id="det-meta2" style="margin-top:2px;color:var(--text3);font-size:11px;"></div>
+        <div class="det-months" id="det-months"></div>
+        <div class="det-tags" id="det-tags"></div>
+        <div class="det-notes" id="det-notes"></div>
+      </div>
+      <button class="close-btn" id="det-close">Close</button>
+    </div>
+    <div class="chart-wrap"><canvas id="det-chart"></canvas></div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ACT_META={
+  hike:{label:'🥾 Hiking',cls:'tag-hike'},
+  swim:{label:'🏊 Swimming',cls:'tag-swim'},
+  fish:{label:'🎣 Fishing',cls:'tag-fish'},
+  kayak:{label:'🛶 Kayak/Canoe',cls:'tag-kayak'},
+  boat:{label:'⛵ Boating',cls:'tag-boat'},
+  bike:{label:'🚴 Biking',cls:'tag-bike'},
+  beach:{label:'🏖 Beach',cls:'tag-beach'},
+  bird:{label:'🦅 Birding',cls:'tag-bird'},
+  waterfall:{label:'💧 Waterfall',cls:'tag-waterfall'},
+  horse:{label:'🐴 Horse trails',cls:'tag-horse'},
+  trout:{label:'🎣 Trout',cls:'tag-fish'},
+};
+
+// hookup: 'full'=W/E/S, 'elec'=W/E, 'lim'=limited electric (very few sites)
+// NOTE: Pilot Mountain SP removed — no hookups at all. Caesars Head SC removed — no RV camping.
+const PARKS=[
+  // ── NC Mountains — temps verified from NOAA/NC Parks Excel source ────
+  {id:1,name:'New River SP',state:'NC',region:'Mountains',drive:2.9,hookup:'full',season:'year',price:'$',rvmax:67,
+   t:[[42,19],[45,22],[52,28],[62,36],[70,44],[77,53],[80,57],[79,56],[72,48],[63,37],[54,29],[44,22]],
+   acts:['hike','fish','kayak','bike','trout'],
+   notes:'Has both full hookup (W/E/S) and electric-only sites at the 221 Access. RVs up to 67 ft. Designated National Wild & Scenic River — flat-water paddling on a 2.7 Ga bedrock river. Coolest summers in the dataset. Good trout fishing.'},
+  {id:2,name:'Stone Mountain SP',state:'NC',region:'Mountains',drive:2.3,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[40,26],[45,30],[52,36],[62,44],[70,53],[78,60],[81,63],[79,62],[74,57],[64,47],[52,36],[45,31]],
+   acts:['hike','waterfall','fish','bike','horse','trout'],
+   notes:'Electric + water on 41 sites (Loop B). Massive 600 ft granite dome. Excellent waterfall loop trail. Meadow Creek trout fishing. Rock climbing. Bridle trails. Very cool NC summers.'},
+  // ── NC Foothills ─────────────────────────────────────────────────────
+  {id:4,name:'Hanging Rock SP',state:'NC',region:'Foothills',drive:1.9,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[48,24],[52,26],[60,32],[70,40],[77,49],[84,59],[88,64],[86,62],[80,54],[71,42],[62,33],[51,26]],
+   acts:['hike','swim','waterfall','fish','boat'],
+   notes:'Closest mountain-feel park to Durham (1h 50min). Electric + water hookups. Quartzite summit with panoramic views. Multiple waterfalls. Lake with paddleboat/rowboat rentals and swimming area.'},
+  {id:5,name:'South Mountains SP',state:'NC',region:'Foothills',drive:2.9,hookup:'lim',season:'year',price:'$',rvmax:50,
+   t:[[49,26],[53,30],[61,36],[70,44],[78,53],[85,62],[88,66],[86,65],[79,58],[70,45],[61,36],[50,29]],
+   acts:['hike','waterfall','bike','fish','horse','trout'],
+   notes:'⚠️ Only 2 of 18 RV sites have electric hookups (sites 17 and 18, 50-amp — no water hookup to the site). The other 16 have no utilities. Sites accommodate rigs up to 50 ft. High Falls (80 ft) is the main draw. Excellent singletrack MTB (40+ miles). Jacob Fork trout fishing.'},
+  // ── NC Piedmont ──────────────────────────────────────────────────────
+  {id:7,name:'Morrow Mountain SP',state:'NC',region:'Piedmont',drive:2.0,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[50,28],[54,30],[62,37],[71,45],[79,54],[86,63],[90,67],[88,66],[81,59],[71,47],[62,37],[52,30]],
+   acts:['hike','swim','fish','boat','kayak','bike','horse'],
+   notes:'Electric + water hookups. Largest state park option near Durham — on Lake Tillery in the Uwharrie Mountains. Most comprehensive activity menu of any Piedmont park. Boat rentals, swimming pool (seasonal), horse trails.'},
+  {id:8,name:'Durham (home)',state:'NC',region:'Piedmont',drive:0,hookup:'elec',season:'year',price:'$',rvmax:0,
+   t:[[49,28],[53,29],[62,37],[71,46],[79,56],[85,65],[89,70],[87,68],[81,60],[71,47],[62,37],[53,30]],isHome:true,
+   acts:[],notes:'Home base reference — Durham climate.'},
+  {id:9,name:'Jordan Lake SRA',state:'NC',region:'Piedmont',drive:0.4,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[50,30],[54,32],[62,38],[71,47],[78,56],[85,65],[89,69],[87,68],[81,61],[71,49],[63,40],[53,33]],
+   acts:['fish','boat','swim','bird','bike'],
+   notes:'Electric + water hookups. 30 min from Durham — best quick overnight. Top bald eagle nesting site on the East Coast (100+ nesting pairs). Large reservoir with multiple boat ramps. Multiple campground loops.'},
+  {id:10,name:'Falls Lake SRA',state:'NC',region:'Piedmont',drive:0.5,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[51,30],[55,32],[63,39],[72,47],[79,56],[86,65],[90,70],[88,68],[82,61],[72,49],[63,40],[54,32]],
+   acts:['fish','boat','swim','bike','bird'],
+   notes:'Electric + water hookups. 20 min from Durham — best for a weeknight or quick overnight. Holly Point (89 hookup sites) and Rolling View (80 hookup sites). Shinleaf MTB trails nearby.'},
+  {id:11,name:'Raven Rock SP',state:'NC',region:'Piedmont',drive:1.1,hookup:'full',season:'year',price:'$',rvmax:50,
+   t:[[53,31],[57,33],[65,40],[73,48],[80,57],[87,66],[90,70],[88,69],[82,62],[73,50],[64,41],[55,33]],
+   acts:['hike','fish','bird','bike'],
+   notes:'Full hookup (W/E/S). Newly upgraded campground with cabins. Massive crystalline rock outcrop (150 ft above Little River) — dramatic geology for the Piedmont. Good birding. Mountain biking. Quieter and less visited than the lake parks.'},
+  {id:12,name:'Medoc Mountain SP',state:'NC',region:'Piedmont',drive:1.5,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[51,29],[55,31],[63,38],[72,46],[79,55],[86,64],[90,69],[88,67],[82,61],[72,49],[63,39],[53,31]],
+   acts:['hike','fish','kayak','bike'],
+   notes:'Electric + water hookups. Bear Swamp Creek paddling corridor. Quiet, rarely crowded. Good fall/spring shoulder season option close to Durham.'},
+  // ── NC Coastal Plain ─────────────────────────────────────────────────
+  {id:13,name:'Jones Lake SP',state:'NC',region:'Coastal Plain',drive:1.9,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[54,31],[59,33],[67,40],[74,48],[81,56],[87,66],[90,69],[88,68],[83,62],[75,50],[66,41],[57,33]],
+   acts:['swim','fish','boat','kayak'],
+   notes:'Electric + water hookups. Carolina bay lake with naturally tea-colored acidic water and white sand bottom — unusually clear for swimming. Rowboat and canoe rentals. One of few places to swim in a genuine Carolina bay.'},
+  {id:14,name:'Cliffs of the Neuse SP',state:'NC',region:'Coastal Plain',drive:1.5,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[53,33],[56,36],[64,42],[73,50],[81,58],[88,67],[90,71],[88,69],[83,63],[74,52],[65,43],[55,35]],
+   acts:['hike','swim','fish','bird','boat'],
+   notes:'Electric + water hookups. 90 ft river cliffs — unique geology for the NC Coastal Plain. 6-acre lake with swimming and paddleboat rentals. Civil War earthworks on trails.'},
+  {id:15,name:'Merchants Millpond SP',state:'NC',region:'Coastal Plain',drive:2.8,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[52,30],[56,32],[64,39],[72,47],[80,56],[87,65],[90,69],[88,68],[82,62],[73,50],[63,40],[54,32]],
+   acts:['kayak','fish','hike','bird'],
+   notes:'Electric + water hookups. Ancient millpond with massive tupelo and bald cypress — best blackwater paddling in NC. Exceptional birding (prothonotary warblers in spring). Very serene; feels remote.'},
+  {id:16,name:'Pettigrew SP',state:'NC',region:'Coastal Plain',drive:2.7,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[52,32],[55,34],[63,41],[72,49],[79,58],[86,67],[89,71],[87,70],[82,64],[73,52],[64,43],[55,35]],
+   acts:['fish','boat','kayak','bird','hike'],
+   notes:'Electric + water hookups. On Lake Phelps — one of the largest natural freshwater lakes in NC. 4,000-year-old dugout canoes found here. Excellent birding (tundra swans in winter). Historic Somerset Place on grounds.'},
+  // ── NC Coast ─────────────────────────────────────────────────────────
+  {id:17,name:'Goose Creek SP',state:'NC',region:'Coast',drive:2.4,hookup:'full',season:'year',price:'$',rvmax:50,
+   t:[[54,34],[57,36],[64,42],[73,50],[80,59],[87,69],[90,73],[88,71],[83,65],[74,53],[66,44],[57,36]],
+   acts:['fish','boat','kayak','bird','hike'],
+   notes:'Full hookup (W/E/S), 22 sites. On the Pamlico River. Extensive tidal marsh kayaking. Good striper and flounder fishing. Hot and buggy Jun–Aug; best spring and fall.'},
+  {id:18,name:'Carolina Beach SP',state:'NC',region:'Coast',drive:2.6,hookup:'full',season:'year',price:'$',rvmax:50,
+   t:[[56,36],[60,38],[66,44],[74,52],[81,60],[87,69],[90,73],[88,71],[84,66],[76,55],[68,45],[59,38]],
+   acts:['beach','swim','hike','fish','boat'],
+   notes:'Full hookup (W/E/S), 10 sites + 69 no-hookup sites. Walk to Carolina Beach boardwalk and ocean. Venus flytraps grow wild in the park — one of their only native locations. Snow\'s Cut boat access.'},
+  {id:19,name:'Hammocks Beach SP',state:'NC',region:'Coast',drive:2.7,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[55,35],[58,37],[64,43],[72,51],[79,59],[86,68],[89,72],[87,71],[83,65],[74,54],[66,44],[58,37]],
+   acts:['beach','swim','fish','bird','kayak'],
+   notes:'Electric + water hookups at mainland campground. Bear Island (ferry or kayak) is one of the most pristine undeveloped barrier islands on the Atlantic coast. Loggerhead sea turtle nesting.'},
+  {id:20,name:'Lake Waccamaw SP',state:'NC',region:'Coast',drive:2.6,hookup:'full',season:'year',price:'$',rvmax:50,
+   t:[[55,33],[58,35],[65,41],[73,49],[80,57],[87,66],[90,70],[88,69],[83,63],[74,51],[66,42],[57,35]],
+   acts:['fish','boat','kayak','hike','bird'],
+   notes:'Full hookup (W/E/S). Large Carolina bay lake with endemic fish species (Lake Waccamaw killifish, silverside). Good bass and panfish. Quieter and less developed than the coast parks.'},
+  // ── Virginia — temps: NOAA 1991-2020 normals (Clarksville VA, Scottsburg VA, Stuart VA, Virginia Beach) ─
+  {id:21,name:'Occoneechee SP',state:'VA',region:'Piedmont',drive:1.3,hookup:'elec',season:[3,12],price:'$',rvmax:35,
+   t:[[46,31],[51,33],[58,40],[70,50],[78,58],[86,65],[91,69],[88,67],[82,62],[70,52],[58,40],[50,32]],
+   acts:['hike','fish','bike','boat','horse'],
+   notes:'Electric + water hookups (loops B & C), max RV 30–35 ft. Closest out-of-state option (1h 15min). On Kerr Lake (Buggs Island Lake) — largest lake in Virginia, top striped bass fishery. 20 miles of trails, mountain biking, horse trails.'},
+  {id:22,name:'Staunton River SP',state:'VA',region:'Piedmont',drive:1.8,hookup:'elec',season:[3,12],price:'$',rvmax:45,
+   t:[[46,30],[50,33],[58,40],[70,50],[78,58],[86,65],[90,68],[88,67],[82,62],[70,51],[58,41],[50,32]],
+   acts:['fish','boat','swim','hike','bird'],
+   notes:'Electric hookup (20/30-amp), no sewer but dump station. On Kerr Lake at Roanoke River confluence. Less visited than Occoneechee. Swimming beach. Season: March–December.'},
+  {id:23,name:'Fairy Stone SP',state:'VA',region:'Mountains',drive:2.1,hookup:'elec',season:[3,12],price:'$',rvmax:35,
+   t:[[48,25],[52,27],[59,33],[70,42],[76,51],[83,60],[86,64],[85,62],[79,56],[71,44],[60,34],[51,28]],
+   acts:['hike','swim','fish','bike','horse','bird'],
+   notes:'Electric + water hookups on ~50 sites, max RV 35 ft. Staurolite cross crystals (fairy stones) to hunt in the soil. Swimming lake with beach. Horse trails. Blue Ridge foothills give noticeably cooler summers than Piedmont parks.'},
+  {id:24,name:'Smith Mountain Lake SP',state:'VA',region:'Piedmont',drive:2.3,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[46,27],[50,29],[59,37],[69,46],[77,55],[84,63],[88,67],[86,66],[79,59],[68,47],[58,37],[48,29]],
+   acts:['fish','boat','swim','hike'],
+   notes:'Electric + water hookups, RVs up to 50 ft (24 sites total). Access to Smith Mountain Lake (20,000 acres, 500 miles of shoreline). Top striper fishery in Virginia. Small campground — book ahead.'},
+  {id:25,name:'Pocahontas SP',state:'VA',region:'Piedmont',drive:2.4,hookup:'elec',season:'year',price:'$',rvmax:65,
+   t:[[46,27],[50,30],[60,38],[71,48],[78,57],[86,65],[90,69],[88,68],[81,61],[70,49],[60,39],[50,30]],
+   acts:['hike','bike','fish','horse'],
+   notes:'Electric + water hookups. Largest state park in Virginia (7,950 acres). Top-tier singletrack MTB — among the best in the Southeast. Horse trails. Beaver Lake fishing. Near Richmond.'},
+  {id:26,name:'First Landing SP',state:'VA',region:'Coast',drive:3.6,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[48,32],[51,34],[59,41],[68,50],[76,59],[84,68],[88,73],[86,72],[80,65],[69,53],[59,43],[51,35]],
+   acts:['beach','hike','fish','kayak','bike','bird'],
+   notes:'Water + electric (20/30/50A), no sewer at sites; dump station on site. Site classes are length-limited, so check the class when booking. Where the first English settlers landed in 1607. Subtropical/temperate forest — Spanish moss at its northern limit. Chesapeake Bay beach access, minutes from Virginia Beach Oceanfront. Excellent spring and fall windows.'},
+  // ── South Carolina — temps: NOAA 1991-2020 normals ─────────────────
+  {id:27,name:'Cheraw SP',state:'SC',region:'Piedmont',drive:2.2,hookup:'elec',season:'year',price:'$',rvmax:50,
+   t:[[54,31],[58,34],[65,40],[74,49],[81,58],[87,67],[91,71],[89,69],[83,63],[74,51],[65,41],[57,34]],
+   acts:['fish','boat','swim','hike','bike'],
+   notes:'Water + 30/50-amp electric hookups. Oldest state park in SC (1934). Turkey Creek Lake. Short 2h drive makes it an easy long weekend. Best spring/fall/winter; summers run hot (avg July high 91°F).'},
+  {id:28,name:'Lake Wateree SP',state:'SC',region:'Piedmont',drive:3.3,hookup:'full',season:'year',price:'$',rvmax:50,
+   t:[[55,32],[60,35],[68,42],[77,51],[84,59],[91,67],[94,71],[92,70],[86,64],[76,52],[66,42],[57,35]],
+   acts:['fish','boat','swim','hike','bird'],
+   notes:'Full hookup (W/E/S). Excellent largemouth bass and striper on Lake Wateree. Hottest park in this dataset — avg July high 94°F. Best Oct–Apr. Spring and fall are excellent.'},
+  {id:29,name:'Myrtle Beach SP',state:'SC',region:'Coast',drive:3.6,hookup:'full',season:'year',price:'$',rvmax:50,
+   t:[[55,36],[59,39],[66,46],[75,54],[82,63],[88,71],[91,75],[89,74],[85,69],[75,58],[66,47],[57,39]],
+   acts:['beach','swim','fish','hike','bird'],
+   notes:'Full hookup (W/E/S). Only state park directly on the Grand Strand — ocean beach inside the park. Milder winters than inland SC. Great March–May and Oct–Nov windows. Crowded and expensive in summer.'},
+  {id:30,name:'Huntington Beach SP',state:'SC',region:'Coast',drive:3.7,hookup:'full',season:'year',price:'$',rvmax:50,
+   t:[[56,36],[59,38],[66,46],[74,53],[81,62],[87,70],[91,74],[89,73],[85,68],[75,57],[66,46],[57,38]],
+   acts:['beach','swim','fish','bird','hike','kayak'],
+   notes:'Full hookup (W/E/S). Consistently rated one of the best East Coast campgrounds. Atalaya Castle (National Historic Landmark) on grounds. Exceptional birding — brackish lagoon with 300+ recorded species. Strong spring and fall windows.'},
+  // ── Private campgrounds — NC Mountains / Foothills ───────────────────
+  // Temps: NOAA 1991-2020 normals for nearest station by elevation zone.
+  // High Country (~3,000 ft) = Boone/Newland normals; 3,300-3,500 ft zone = adjusted cooler.
+  // ⚠️ Hurricane Helene (Sept 2024) caused catastrophic flooding in western NC.
+  //    Verify current status before booking any park west of I-77 in NC mountains.
+  {id:101,name:'Linville Falls RV Park',state:'NC',region:'Mountains',drive:3.5,hookup:'full',type:'private',season:[4,10],price:'$$',rvmax:50,
+   t:[[42,22],[46,25],[54,31],[63,39],[70,48],[76,57],[79,60],[77,59],[71,52],[61,41],[52,31],[44,24]],
+   acts:['hike','fish','waterfall','kayak','trout'],
+   notes:'Private. Full hookup (W/E/S) + W/E sites. On the Linville River — native brook trout water. Minutes from Linville Falls, Linville Gorge ("Grand Canyon of the East"), and the Blue Ridge Parkway. Grandfather Mountain 15 min. Season: April–October. Confirmed operating post-Helene.'},
+  {id:102,name:'Down by the River Campground',state:'NC',region:'Mountains',drive:3.3,hookup:'full',type:'private',season:[4,10],price:'$$',rvmax:0,
+   t:[[38,18],[43,21],[51,27],[61,36],[68,45],[74,53],[77,57],[76,56],[70,49],[60,38],[51,29],[41,21]],
+   acts:['hike','fish','waterfall','kayak','trout'],
+   notes:'Private. Full hookups. On the Linville River at 3,350 ft elevation — one of the coolest private campgrounds in this list. Best summer temps outside of Deep Creek Lake MD. Near Linville Gorge and Blue Ridge Parkway. Season: April–October.'},
+  {id:103,name:'Raccoon Holler Campground',state:'NC',region:'Mountains',drive:2.7,hookup:'full',type:'private',season:[4,10],price:'$$',rvmax:0,
+   t:[[40,20],[44,23],[52,29],[62,37],[69,46],[76,55],[79,59],[77,57],[71,50],[62,39],[52,30],[43,23]],
+   acts:['hike','fish','swim','kayak','bike','bird','trout'],
+   notes:'Private. Full hookups, 150 sites. At Blue Ridge Parkway milepost 257-258 in Ashe County (~3,200 ft). Stocked lake, swimming, canoeing, hiking. Minutes from the New River. Open April 20–Oct 31. One of the best non-state-park options in the High Country.'},
+  {id:104,name:'River Country Campground',state:'NC',region:'Mountains',drive:2.9,hookup:'full',type:'private',season:[4,10],price:'$$',rvmax:0,
+   t:[[40,21],[44,24],[52,30],[62,38],[70,47],[77,56],[80,60],[78,58],[72,51],[62,40],[52,31],[43,24]],
+   acts:['kayak','fish','hike','bike','trout'],
+   notes:'Private. Full hookups. Riverfront on the New River in Piney Creek (Alleghany County). Canoe/kayak/tube rentals on site. Reopened after Hurricane Helene damage. Near Blue Ridge Parkway. Open through October.'},
+  {id:105,name:'Helton Creek Campground',state:'NC',region:'Mountains',drive:3.1,hookup:'full',type:'private',season:[4,10],price:'$$',rvmax:0,
+   t:[[40,21],[44,24],[52,30],[62,37],[70,46],[77,55],[80,59],[78,58],[72,51],[62,39],[52,30],[43,23]],
+   acts:['fish','kayak','hike','bird','trout'],
+   notes:'Private. Full hookups on Helton Creek — a trout tributary of the New River in Ashe County. 5 miles from NC-16 North, minutes from the New River, Virginia Creeper Trail access, and Shatley Springs. Quiet, shady, and rarely crowded.'},
+  {id:106,name:'Blue Bear Mountain Camp',state:'NC',region:'Mountains',drive:2.9,hookup:'elec',type:'private',season:'year',price:'$$',rvmax:40,
+   t:[[36,17],[40,20],[48,26],[58,35],[66,43],[73,52],[76,56],[74,55],[68,48],[58,37],[48,28],[38,20]],
+   acts:['hike','fish','bike','bird','trout'],
+   notes:'Private. Water + electric hookups. 150+ acres at 4,000 ft elevation near Todd/Boone — coolest summer temps of any campground within 3h of Durham. Stocked trout pond on site. National forest hiking access. Year-round. Note: confirm road access for larger rigs before booking.'},
+  {id:107,name:'Grandfather Campground',state:'NC',region:'Mountains',drive:3.1,hookup:'full',type:'private',season:'year',price:'$$',rvmax:0,
+   t:[[40,21],[44,24],[52,30],[62,38],[70,47],[77,56],[80,59],[78,58],[72,51],[62,40],[52,30],[43,23]],
+   acts:['hike','fish','swim','bird','trout'],
+   notes:'Private. Full hookups (year-round). Off NC-105, 10 miles south of Boone near Banner Elk. Access to Watauga River tailwater — a premier NC tailwater trout fishery starting in Elizabethton TN. Grandfather Mountain 20 min. Stocked trout pond on site.'},
+  {id:108,name:'Buck Hill Campground',state:'NC',region:'Mountains',drive:3.6,hookup:'full',type:'private',season:[4,10],price:'$$',rvmax:50,
+   t:[[40,21],[44,24],[52,30],[62,38],[70,47],[77,56],[80,60],[78,58],[72,51],[62,39],[52,30],[43,23]],
+   acts:['hike','fish','kayak','bike','trout'],
+   notes:'⚠️ CLOSED — rebuilding after Hurricane Helene (Sept 2024). Two campers died. Target reopening: Summer 2026. Call ahead to confirm. When open: full hookups, 69 sites on North Toe River (stocked + native trout). One of the best fly fishing campgrounds in western NC. Voted Best Campground in Avery County 2022, 2023.'},
+  // ── Jellystone Parks ─────────────────────────────────────────────────
+  // Full resort-style campgrounds: water parks, Yogi Bear characters, themed weekends
+  // Temps: NOAA 1991-2020 normals for nearest station
+  {id:201,name:'Jellystone Park Asheboro',state:'NC',region:'Piedmont',drive:1.3,hookup:'full',type:'jellystone',season:'year',price:'$$$',rvmax:50,
+   t:[[50,28],[54,30],[62,37],[71,45],[79,54],[86,63],[90,67],[88,66],[81,59],[71,47],[62,37],[52,30]],
+   acts:['swim','hike','bike'],
+   notes:'Full hookup (W/E/S). 1h 20min from Durham — closest Jellystone. Pool with waterslide, jumping pillow, laser tag, BMX pump track, golf cart trails, 100+ acres. Year-round. 5 min from the NC Zoo. Character visits with Yogi Bear, Boo Boo, Cindy Bear. Themed weekends all season.'},
+  {id:202,name:'Jellystone Park Tabor City',state:'NC',region:'Coastal Plain',drive:2.6,hookup:'full',type:'jellystone',season:'year',price:'$$$',rvmax:50,
+   t:[[55,33],[58,35],[65,41],[73,49],[80,57],[87,66],[90,70],[88,69],[83,63],[74,51],[66,42],[57,35]],
+   acts:['swim','fish','hike','beach'],
+   notes:'Full hookup (W/E/S) + cable TV, 176 sites on concrete pads. Indoor + outdoor pools, AquaPlay waterslides, jump pad, mini golf, The Creamery ice cream. Between Wilmington (1h) and Myrtle Beach (30 min) — easy beach day add-on. Hot summers; best spring/fall.'},
+  {id:203,name:'Jellystone Park Natural Bridge',state:'VA',region:'Mountains',drive:3.3,hookup:'full',type:'jellystone',season:[4,11],price:'$$$',rvmax:50,
+   t:[[42,24],[46,26],[54,33],[64,42],[72,51],[80,59],[84,64],[82,62],[75,55],[64,43],[54,34],[44,26]],
+   acts:['swim','hike','bike','bird'],
+   notes:'Full hookup (W/E/S). Shenandoah Valley, ~1,000 ft elevation — noticeably cooler summers than NC Piedmont. Multiple pools, splash pad, zip line, jumping pillow, mini golf, themed events. Minutes from Natural Bridge Historic Site (George Washington surveyed it). Appalachian Trail nearby.'},
+  // ── Added: coastal private + NPS campgrounds (Outer Banks, Crystal Coast, Brunswick Islands, Grand Strand) ──
+  {id:310,name:'Oregon Inlet Campground (Cape Hatteras NS)',state:'NC',region:'Coast',drive:4.0,hookup:'elec',type:'nps',season:'year',price:'$',rvmax:40,
+   t:[[52,38],[54,39],[59,43],[67,50],[74,59],[81,67],[85,72],[84,72],[80,68],[72,59],[63,50],[55,42]],
+   acts:['beach','swim','fish','bird','boat'],
+   notes:'NPS campground; 47 of 107 sites have water + electric (30/50A), the rest are no-hookup. Max 40 ft. Walk over the dune to the ocean; treeless and windy, little shade or privacy. Dump station and water fill are across the road at Oregon Inlet Fishing Center (free for campers). 14-day limit Easter–Thanksgiving. Reserve on recreation.gov, about $28 without / $35 with utilities. About 4h from Durham, so the far edge of the radius. Temps are approximate nearest-station normals.'},
+  {id:301,name:'Winner\'s RV Park (Carolina Beach)',state:'NC',region:'Coast',drive:2.7,hookup:'full',type:'private',season:'year',price:'$$',rvmax:40,
+   t:[[55,33],[58,35],[65,41],[73,49],[80,57],[87,66],[90,70],[88,69],[83,63],[74,51],[66,42],[57,35]],
+   acts:['beach','swim','fish','bike'],
+   notes:'Private full-hookup RV park in the heart of Carolina Beach ~2h40 from Durham. Short walk (5–6 blocks) to the ocean, boardwalk, fishing fleet, dining, and nightlife; small, urban-style sites.'},
+  {id:303,name:'Lanier\'s Campground (Surf City)',state:'NC',region:'Coast',drive:3.0,hookup:'full',type:'private',season:'year',price:'$$',rvmax:40,
+   t:[[55,33],[58,35],[65,41],[73,49],[80,57],[87,66],[90,70],[88,69],[83,63],[74,51],[66,42],[57,35]],
+   acts:['fish','boat','swim','bike','beach'],
+   notes:'Large private campground on the Intracoastal Waterway near Surf City, ~2h45 from RDU. Full hookups on many sites, pool, dock, and ~5-minute drive across the bridge to Topsail Island beaches.'},
+  {id:304,name:'The Inlet at Lanier Pointe (Surf City)',state:'NC',region:'Coast',drive:3.0,hookup:'full',type:'private',season:'year',price:'$$',rvmax:42,
+   t:[[55,33],[58,35],[65,41],[73,49],[80,57],[87,66],[90,70],[88,69],[83,63],[74,51],[66,42],[57,35]],
+   acts:['beach','swim','fish','boat','bike'],
+   notes:'Upscale full-hookup RV resort in Surf City ~2h45 from RDU. Waterfront sites, pool, clubhouse, and pier; about 2 miles to beach access (short drive/bike to the ocean).'},
+  {id:305,name:'Beaufort Waterway RV Park',state:'NC',region:'Coast',drive:3.1,hookup:'full',type:'private',season:[3,11],price:'$$',rvmax:45,
+   t:[[56,36],[60,38],[66,44],[74,52],[81,60],[87,69],[90,73],[88,71],[84,66],[76,55],[68,45],[59,38]],
+   acts:['fish','boat','bike'],
+   notes:'Private full-hookup RV park on the Intracoastal Waterway near Beaufort. About 14 miles from Atlantic Beach ocean access; waterway views, fishing dock, easy access to the Crystal Coast towns.'},
+  {id:302,name:'Holiday Trav-L-Park Resort (Emerald Isle)',state:'NC',region:'Coast',drive:3.3,hookup:'full',type:'private',season:[3,11],price:'$$$',rvmax:45,
+   t:[[56,36],[60,38],[66,44],[74,52],[81,60],[87,69],[90,73],[88,71],[84,66],[76,55],[68,45],[59,38]],
+   acts:['beach','swim','fish','bike'],
+   notes:'Oceanfront private RV resort in Emerald Isle ~3h15–3h20 from Durham. Full hookups in multiple sections; walk over dune crossovers to the beach, pools, strong family amenities.'},
+  {id:311,name:'The Refuge on Roanoke Island',state:'NC',region:'Coast',drive:3.6,hookup:'full',type:'private',season:'year',price:'$$',rvmax:0,
+   t:[[50,33],[53,35],[60,41],[69,49],[76,58],[83,67],[87,71],[85,71],[80,66],[71,55],[62,45],[53,36]],
+   acts:['fish','boat','kayak','bike','bird'],
+   notes:'Private full-hookup park (50A) between Manteo and Wanchese, open year-round. About 15–20 min to Nags Head beaches, so not walkable to the ocean. Good winter option when seasonal parks close. Confirm site length limits with the park. Temps are approximate nearest-station normals.'},
+  {id:312,name:'Kitty Hawk RV Park',state:'NC',region:'Coast',drive:3.8,hookup:'full',type:'private',season:'year',price:'$$',rvmax:0,
+   t:[[52,38],[54,39],[59,43],[67,50],[74,59],[81,67],[85,72],[84,72],[80,68],[72,59],[63,50],[55,42]],
+   acts:['beach','swim','fish','bike'],
+   notes:'Private park on N Croatan Hwy with full hookups (50A), gravel back-in sites, big-rig friendly. Short drive to Kitty Hawk and Kill Devil Hills beaches; not on the ocean. Temps are approximate nearest-station normals.'},
+  {id:313,name:'OBX Campground (Kill Devil Hills)',state:'NC',region:'Coast',drive:3.8,hookup:'full',type:'private',season:'year',price:'$$',rvmax:0,
+   t:[[52,38],[54,39],[59,43],[67,50],[74,59],[81,67],[85,72],[84,72],[80,68],[72,59],[63,50],[55,42]],
+   acts:['beach','fish','kayak','bird','bike'],
+   notes:'Private park behind Kitty Hawk: gravel roads, back-in gravel sites with full hookups, a couple of ponds on the property. No frills, clean; short drive to the beach. Temps are approximate nearest-station normals.'},
+  {id:315,name:'Holden Beach RV Campground',state:'NC',region:'Coast',drive:3.0,hookup:'full',type:'private',season:'year',price:'$$',rvmax:0,
+   t:[[55,33],[58,35],[65,41],[73,49],[80,57],[87,66],[90,70],[88,69],[83,63],[74,51],[66,42],[57,35]],
+   acts:['beach','swim','fish','bike'],
+   notes:'Private park in Supply with full hookups (30/50A), gravel pads, fire pits. About 2–3 miles to Holden Beach; shuttle service at peak season. Open year-round per listings.'},
+  {id:316,name:'Oak Island Campground (Southport)',state:'NC',region:'Coast',drive:3.1,hookup:'full',type:'private',season:'year',price:'$$',rvmax:50,
+   t:[[55,33],[58,35],[65,41],[73,49],[80,57],[87,66],[90,70],[88,69],[83,63],[74,51],[66,42],[57,35]],
+   acts:['beach','fish','kayak','boat','bike'],
+   notes:'54 full-hookup back-in sites (30/50A), rigs to 50 ft. Within about a mile of the beach, trolley stop on the property. Oak Island Pier, Intracoastal paddling, and the Southport–Bald Head Island ferry nearby. Books up for summer and holidays.'},
+  {id:317,name:'Brunswick Beaches RV Resort (Sunset Beach)',state:'NC',region:'Coast',drive:3.4,hookup:'full',type:'private',season:'year',price:'$$',rvmax:0,
+   t:[[55,33],[58,35],[65,41],[73,49],[80,57],[87,66],[90,70],[88,69],[83,63],[74,51],[66,42],[57,35]],
+   acts:['beach','swim','fish','bike'],
+   notes:'Private full-hookup resort a few minutes from Sunset Beach and Ocean Isle. I did not verify site lengths, season, or distance to the sand; check before booking.'},
+  {id:306,name:'Myrtle Beach Travel Park',state:'SC',region:'Coast',drive:4.0,hookup:'full',type:'private',season:[3,11],price:'$$$',rvmax:45,
+   t:[[55,36],[59,39],[66,46],[75,54],[82,63],[88,71],[91,75],[89,74],[85,69],[75,58],[66,47],[57,39]],
+   acts:['beach','swim','fish','bike'],
+   notes:'Large oceanfront private RV resort in Myrtle Beach ~3h55–4h from Durham. Full hookups with dune-front rows, half-mile of beach, pools, lazy river, heavy family programming.'},
+];
+
+const LEVEL={veryHot:{bg:'#7f1d1d',fg:'#fecaca'},hot:{bg:'#c2410c',fg:'#ffedd5'},ideal:{bg:'#166534',fg:'#dcfce7'},marginal:{bg:'#854d0e',fg:'#fef9c3'},cold:{bg:'#1e40af',fg:'#dbeafe'},veryCold:{bg:'#1e3a8a',fg:'#bfdbfe'}};
+
+function classify(h,l,maxH,minL){
+  if(h>maxH+8)return'veryHot';if(h>maxH)return'hot';
+  if(l<minL-8)return'veryCold';if(l<minL)return'cold';
+  return Math.min(maxH-h,l-minL)>=5?'ideal':'marginal';
+}
+function isOpen(p,mi){if(!p.season||p.season==='year')return true;const[s,e]=p.season;return(mi+1)>=s&&(mi+1)<=e;}
+function countGood(p,maxH,minL){return p.t.filter(([h,l],mi)=>isOpen(p,mi)&&['ideal','marginal'].includes(classify(h,l,maxH,minL))).length}
+
+let maxH=85,minL=40,stateF='',regionF='',actF='',hookF='',typeF='',rvlenF=0,driveF=4,sortF='season',selId=null,hlMonth=null,chartInst=null;
+try{const s=JSON.parse(localStorage.getItem('rv_prefs')||'{}');if(s.maxH)maxH=s.maxH;if(s.minL)minL=s.minL;}catch(e){}
+document.getElementById('maxH').value=maxH;document.getElementById('minL').value=minL;
+document.getElementById('maxHV').textContent=maxH+'°F';document.getElementById('minLV').textContent=minL+'°F';
+function savePrefs(){try{localStorage.setItem('rv_prefs',JSON.stringify({maxH,minL}));}catch(e){}}
+
+function getList(){
+  return PARKS
+    .filter(p=>!stateF||p.state===stateF)
+    .filter(p=>!regionF||p.region===regionF)
+    .filter(p=>p.drive<=driveF)
+    .filter(p=>!actF||p.acts.includes(actF))
+    .filter(p=>{if(hookF==='full')return p.hookup==='full';if(hookF==='ok')return p.hookup!=='lim';return true;})
+    .filter(p=>{if(typeF==='state')return !p.type||p.type==='state'||p.type==='nps';if(typeF==='private')return p.type==='private'||p.type==='jellystone';if(typeF==='jellystone')return p.type==='jellystone';return true;})
+    .filter(p=>{
+      if(!rvlenF)return true;
+      if(!p.rvmax)return true; // no stated limit
+      return p.rvmax>=rvlenF;
+    })
+    .sort((a,b)=>{
+      if(a.isHome)return-1;if(b.isHome)return 1;
+      if(sortF==='season')return countGood(b,maxH,minL)-countGood(a,maxH,minL);
+      if(sortF==='drive')return a.drive-b.drive;
+      return a.name.localeCompare(b.name);
+    });
+}
+
+function renderTags(acts,full){
+  if(!acts||!acts.length)return'';
+  return acts.map(a=>{const m=ACT_META[a];return m?`<span class="tag ${m.cls}">${full?m.label:m.label.split(' ').slice(1).join(' ')}</span>`:''}).join('');
+}
+
+function hookupBadgeHTML(p){
+  if(p.isHome)return'';
+  const typeLabel=p.type==='nps'?'<span class="hookup-badge priv">NPS</span>':p.type==='private'?'<span class="hookup-badge priv">Private</span>':p.type==='jellystone'?'<span class="hookup-badge jelly">🐻 Jellystone</span>':'';
+  let hb='';
+  if(p.hookup==='full')hb='<span class="hookup-badge full" title="Full hookup: Water+Electric+Sewer">W/E/S</span>';
+  else if(p.hookup==='lim')hb='<span class="hookup-badge lim" title="Limited: only 2 electric sites">Limited</span>';
+  else hb='<span class="hookup-badge" title="Water + Electric">W/E</span>';
+  return typeLabel+hb;
+}
+
+function render(){
+  const list=getList();
+  document.getElementById('grid-head').innerHTML=`<tr>
+    <th class="tname">Park <span style="font-weight:400;color:var(--text3);">(${list.length})</span></th>
+    <th class="tmeta">State / Hrs</th>
+    ${M.map((m,i)=>`<th class="tmon${hlMonth===i?' hl':''}" data-mi="${i}">${m.slice(0,3)}</th>`).join('')}
+    <th class="tsum">OK</th>
+    <th class="tacts">Activities</th>
+  </tr>`;
+  document.querySelectorAll('th.tmon').forEach(th=>{
+    th.addEventListener('click',()=>{hlMonth=(hlMonth===+th.dataset.mi)?null:+th.dataset.mi;render();});
+  });
+  if(!list.length){document.getElementById('grid-body').innerHTML='<tr><td colspan="16" class="empty">No parks match current filters.</td></tr>';return;}
+  document.getElementById('grid-body').innerHTML=list.map(p=>{
+    const good=countGood(p,maxH,minL);
+    const openCount=p.t.filter((_,mi)=>isOpen(p,mi)).length;
+    const sc=good>=openCount*0.75?'#16a34a':good>=openCount*0.5?'#d97706':'#dc2626';
+    const isClosed=p.notes&&p.notes.startsWith('⚠️ CLOSED');
+    const rc=[p.isHome?'home':'',p.hookup==='lim'?'limited':'',p.type==='private'?'private-row':'',p.type==='jellystone'?'jellystone-row':'',isClosed?'closed-row':'',selId===p.id?'sel':''].filter(Boolean).join(' ');
+    const cells=p.t.map(([h,l],mi)=>{
+      const lv=classify(h,l,maxH,minL);const{bg,fg}=LEVEL[lv];
+      const closed=!isOpen(p,mi);
+      return`<td class="tmon"><div class="cell${hlMonth===mi?' hl':''}" style="background:${bg};color:${fg};${closed?'opacity:0.35;':''}" title="${M[mi]}: H${h} L${l}${closed?' (closed)':''}">${h}<br><span style="opacity:.7">${l}</span></div></td>`;
+    }).join('');
+    return`<tr class="${rc}" data-id="${p.id}">
+      <td class="tname">
+        ${isClosed?'⚠️ ':''}<span>${p.name}</span>${hookupBadgeHTML(p)}<span class="price-badge">${p.price||''}</span>
+        ${(()=>{if(p.season==='year'||!p.season)return'';const[s,e]=p.season;const mn=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return`<span class="season-tag">${mn[s]}–${mn[e]}</span>`;})()}
+      </td>
+      <td class="tmeta"><div style="font-weight:500;">${p.state}</div><div style="color:var(--text3);font-size:11px;">${p.drive===0?'—':p.drive+'h'}</div></td>
+      ${cells}
+      <td class="tsum"><span class="score" style="color:${sc};">${good}</span><span class="denom">/${openCount}</span></td>
+      <td class="tacts">${renderTags(p.acts,false)}</td>
+    </tr>`;
+  }).join('');
+  document.querySelectorAll('#grid-body tr').forEach(tr=>{
+    tr.addEventListener('click',()=>{
+      const id=+tr.dataset.id;
+      if(selId===id){selId=null;closeDetail();}else{selId=id;openDetail(PARKS.find(p=>p.id===id));}
+      document.querySelectorAll('#grid-body tr').forEach(r=>r.classList.toggle('sel',+r.dataset.id===selId));
+    });
+  });
+}
+
+function closeDetail(){document.getElementById('detail').classList.remove('open');if(chartInst){chartInst.destroy();chartInst=null;}}
+
+function openDetail(p){
+  const el=document.getElementById('detail');el.classList.add('open');
+  document.getElementById('det-name').textContent=p.name;
+  const typeStr=p.type==='nps'?'National Park Service campground':p.type==='private'?'Private campground':p.type==='jellystone'?'🐻 Jellystone Park':'State park';
+  const hmap={full:'Full hookup (W/E/S)',elec:'Water + electric',lim:'Limited electric (2 sites only)'};
+  const seasonStr=(()=>{if(!p.season||p.season==='year')return'Year-round';const mn=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return `${mn[p.season[0]]}–${mn[p.season[1]]} only`;})();
+  const rvStr=p.rvmax?`Max RV ${p.rvmax} ft`:'No stated RV limit';
+  const priceStr={'$':'$ (state park ~$20–35/night)','$$':'$$ (private ~$40–65/night)','$$$':'$$$ (Jellystone ~$65–100/night)'}[p.price]||'';
+  const priceStr2=p.type==='nps'?'NPS ~$28 no hookups / $35 with utilities per night (recreation.gov)':priceStr;
+  document.getElementById('det-meta').textContent=`${typeStr} · ${p.state} · ${p.region} · ${p.drive===0?'home base':p.drive+'h from Durham'}${p.isHome?'':' · '+hmap[p.hookup]}`;
+  document.getElementById('det-meta2').textContent=p.isHome?'':`${seasonStr} · ${rvStr} · ${priceStr2}`;
+  const goodMos=M.filter((_,i)=>isOpen(p,i)&&['ideal','marginal'].includes(classify(p.t[i][0],p.t[i][1],maxH,minL)));
+  document.getElementById('det-months').textContent=goodMos.length?`Comfortable months: ${goodMos.join(', ')}`:'No comfortable months at current thresholds';
+  document.getElementById('det-tags').innerHTML=renderTags(p.acts,true);
+  document.getElementById('det-notes').textContent=p.notes||'';
+  el.scrollIntoView({behavior:'smooth',block:'nearest'});
+  if(chartInst){chartInst.destroy();chartInst=null;}
+  const dark=window.matchMedia('(prefers-color-scheme:dark)').matches;
+  const gridC=dark?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.06)';
+  const tickC=dark?'#64748b':'#94a3b8';const lblC=dark?'#94a3b8':'#64748b';
+  chartInst=new Chart(document.getElementById('det-chart').getContext('2d'),{
+    type:'line',
+    data:{labels:M,datasets:[
+      {label:'Avg high',data:p.t.map(x=>x[0]),borderColor:'#f97316',backgroundColor:'rgba(249,115,22,0.12)',fill:true,tension:0.3,pointRadius:3,borderWidth:2},
+      {label:'Avg low', data:p.t.map(x=>x[1]),borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,0.10)',fill:true,tension:0.3,pointRadius:3,borderWidth:2},
+      {label:`AC limit (${maxH}°F)`,data:Array(12).fill(maxH),borderColor:'#f97316',borderDash:[5,3],pointRadius:0,borderWidth:1.5,fill:false},
+      {label:`Heat limit (${minL}°F)`,data:Array(12).fill(minL),borderColor:'#3b82f6',borderDash:[5,3],pointRadius:0,borderWidth:1.5,fill:false},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      scales:{y:{min:10,max:105,grid:{color:gridC},ticks:{font:{size:10},color:tickC,maxTicksLimit:6}},x:{grid:{display:false},ticks:{font:{size:10},color:tickC}}},
+      plugins:{legend:{labels:{font:{size:11},color:lblC,padding:10,boxWidth:10,usePointStyle:true}},
+               tooltip:{callbacks:{label:c=>c.dataset.borderDash?c.dataset.label:`${c.dataset.label}: ${c.parsed.y}°F`}}}}
+  });
+}
+
+document.getElementById('maxH').addEventListener('input',e=>{maxH=+e.target.value;document.getElementById('maxHV').textContent=maxH+'°F';savePrefs();render();if(selId)openDetail(PARKS.find(p=>p.id===selId));});
+document.getElementById('minL').addEventListener('input',e=>{minL=+e.target.value;document.getElementById('minLV').textContent=minL+'°F';savePrefs();render();if(selId)openDetail(PARKS.find(p=>p.id===selId));});
+document.getElementById('stateF').addEventListener('change',e=>{stateF=e.target.value;render();});
+document.getElementById('regionF').addEventListener('change',e=>{regionF=e.target.value;render();});
+document.getElementById('driveF').addEventListener('change',e=>{driveF=+e.target.value;render();});
+document.getElementById('actF').addEventListener('change',e=>{actF=e.target.value;render();});
+document.getElementById('hookF').addEventListener('change',e=>{hookF=e.target.value;render();});
+document.getElementById('typeF').addEventListener('change',e=>{typeF=e.target.value;render();});
+
+document.getElementById('rvlenF').addEventListener('change',e=>{rvlenF=+e.target.value;render();});
+document.getElementById('sortF').addEventListener('change',e=>{sortF=e.target.value;render();});
+document.getElementById('resetF').addEventListener('click',()=>{
+  stateF='';regionF='';actF='';hookF='';typeF='';rvlenF=0;driveF=4;sortF='season';
+  document.getElementById('stateF').value='';document.getElementById('regionF').value='';
+  document.getElementById('driveF').value='4';document.getElementById('actF').value='';
+  document.getElementById('hookF').value='';document.getElementById('typeF').value='';
+  document.getElementById('rvlenF').value='0';document.getElementById('sortF').value='season';
+  hlMonth=null;selId=null;closeDetail();render();
+});
+document.getElementById('det-close').addEventListener('click',()=>{selId=null;closeDetail();render();});
+window.matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if(selId)openDetail(PARKS.find(p=>p.id===selId));});
+render();
+</script>
+</body>
+</html>
