@@ -253,6 +253,10 @@ export function ParkDetailPanel({
               ridbFacilityId: park.ridbFacilityId,
               campflareSupported: booking.campflareSupported,
               campflareFacilityId: park.campflareFacilityId,
+              inSeason:
+                checkIn.length >= 7
+                  ? isParkOpen(park, Math.max(0, Math.min(11, Number(checkIn.slice(5, 7)) - 1)))
+                  : undefined,
             },
           ],
           rigFilter: {
@@ -490,7 +494,9 @@ export function ParkDetailPanel({
                 type="button"
                 onClick={() => setShowAlertModal(true)}
                 className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                  availResult?.status === 'full'
+                  availResult?.status === 'full' ||
+                  availResult?.status === 'rig_mismatch' ||
+                  availResult?.status === 'not_booking_yet'
                     ? 'border-amber-600/50 bg-amber-500/15 text-amber-800 hover:bg-amber-500/25 dark:text-amber-300'
                     : 'border-line bg-surface text-muted hover:bg-subtle hover:text-ink'
                 }`}
@@ -514,14 +520,41 @@ export function ParkDetailPanel({
                     : 'Openings found'}
                 </span>
               )}
-              {availResult?.status === 'full' && (
+              {availResult?.status === 'rig_mismatch' && (
                 <span className="rounded-md bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                  No matching openings
+                  0 fit rig
+                  {typeof availResult.totalOpenSites === 'number' && availResult.totalOpenSites > 0
+                    ? ` (${availResult.totalOpenSites} other open)`
+                    : ''}
+                </span>
+              )}
+              {availResult?.status === 'full' && (
+                <span className="rounded-md bg-red-500/15 px-2.5 py-1 text-xs font-semibold text-red-700 dark:text-red-400">
+                  Booked full
+                </span>
+              )}
+              {availResult?.status === 'not_booking_yet' && (
+                <span className="rounded-md bg-cool/15 px-2.5 py-1 text-xs font-semibold text-cool">
+                  Not booking yet
+                </span>
+              )}
+              {availResult?.status === 'closed' && (
+                <span className="rounded-md bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                  Closed for dates
+                </span>
+              )}
+              {availResult?.status === 'fcfs' && (
+                <span className="rounded-md bg-subtle px-2.5 py-1 text-xs font-semibold text-ink">
+                  First-come, first-served
                 </span>
               )}
               {availResult &&
                 availResult.status !== 'available' &&
-                availResult.status !== 'full' && (
+                availResult.status !== 'rig_mismatch' &&
+                availResult.status !== 'full' &&
+                availResult.status !== 'not_booking_yet' &&
+                availResult.status !== 'closed' &&
+                availResult.status !== 'fcfs' && (
                   <span className="text-xs text-muted">
                     {availResult.note || 'Availability unavailable for these dates.'}
                   </span>
@@ -554,13 +587,21 @@ export function ParkDetailPanel({
                       availResult.status === 'available'
                         ? 'text-forest'
                         : availResult.status === 'full'
+                        ? 'text-red-700 dark:text-red-400'
+                        : availResult.status === 'rig_mismatch' || availResult.status === 'closed'
                         ? 'text-amber-800 dark:text-amber-300'
+                        : availResult.status === 'not_booking_yet'
+                        ? 'text-cool'
                         : 'text-muted'
                     }`}
                   >
                     {availResult.note ||
                       (availResult.status === 'available'
                         ? 'Open sites found for your dates.'
+                        : availResult.status === 'not_booking_yet'
+                        ? 'Reservations have not opened yet for your dates.'
+                        : availResult.status === 'closed'
+                        ? 'Campground is closed for your dates.'
                         : 'No openings found for your dates.')}
                   </span>
                   {hasFilter && (

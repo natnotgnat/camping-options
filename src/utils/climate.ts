@@ -268,13 +268,16 @@ export function filterAndSortParks(
   parks: Park[],
   filters: FilterState,
   maxH: number,
-  minL: number
+  minL: number,
+  hlMonth: number | null = null
 ): Park[] {
   const q = filters.search.trim().toLowerCase();
+  const targetTempMonth = filters.openInMonth ?? hlMonth;
+  const sortTempMonth = hlMonth ?? filters.openInMonth ?? 6;
 
   return parks
     .filter((p) => {
-      if (p.isHome) return !q && !filters.activity && !filters.hookup && !filters.type && !filters.price && !filters.rvlen;
+      if (p.isHome) return !q && !filters.activity && !filters.hookup && !filters.type && !filters.price && !filters.rvlen && !filters.withinTemp;
       if (q && !p.name.toLowerCase().includes(q) && !p.region.toLowerCase().includes(q) && !p.notes.toLowerCase().includes(q) && !p.state.toLowerCase().includes(q)) {
         return false;
       }
@@ -291,6 +294,14 @@ export function filterAndSortParks(
       if (filters.price && p.price !== filters.price) return false;
       if (filters.openInMonth !== null && !isParkOpen(p, filters.openInMonth)) return false;
       if (filters.hideClosed && isClosedAlert(p)) return false;
+      if (filters.withinTemp) {
+        if (targetTempMonth !== null) {
+          const [h, l] = p.t[targetTempMonth];
+          if (h > maxH || l < minL) return false;
+        } else if (countGoodMonths(p, maxH, minL) === 0) {
+          return false;
+        }
+      }
       return true;
     })
     .sort((a, b) => {
@@ -306,6 +317,10 @@ export function filterAndSortParks(
       }
       if (filters.sortBy === 'drive') {
         return (a.drive - b.drive) * mult;
+      }
+      if (filters.sortBy === 'monthHigh') {
+        const diff = (a.t[sortTempMonth][0] - b.t[sortTempMonth][0]) * mult;
+        return diff !== 0 ? diff : a.drive - b.drive;
       }
       if (filters.sortBy === 'julyHigh') {
         return (a.t[6][0] - b.t[6][0]) * mult;

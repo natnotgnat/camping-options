@@ -285,6 +285,15 @@ function MapWorkspace({
   const [batchRunning, setBatchRunning] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ done: 0, total: 0 });
   const [errorMsg, setErrorMsg] = useState('');
+  const [hideOutsideTemp, setHideOutsideTemp] = useState(true);
+
+  const visibleParks = useMemo(() => {
+    if (monthIndex === null || !hideOutsideTemp) return parks;
+    return parks.filter(
+      (p) => p.isHome || (p.t[monthIndex][0] <= maxH && p.t[monthIndex][1] >= minL)
+    );
+  }, [parks, monthIndex, hideOutsideTemp, maxH, minL]);
+  const hiddenTempCount = parks.length - visibleParks.length;
 
   // Merge pre-seeded coordinates from bundled federal parks without spending Places quota
   const locations = useMemo(() => {
@@ -389,13 +398,13 @@ function MapWorkspace({
   }, [focusParkId, parks, placesLib, map, lookupPark]);
 
   const unlocatedParks = useMemo(
-    () => parks.filter((p) => !locations[p.id] && !notFoundIds[p.id]),
-    [parks, locations, notFoundIds]
+    () => visibleParks.filter((p) => !locations[p.id] && !notFoundIds[p.id]),
+    [visibleParks, locations, notFoundIds]
   );
 
   const pinnedParks = useMemo(
-    () => parks.filter((p) => Boolean(locations[p.id])),
-    [parks, locations]
+    () => visibleParks.filter((p) => Boolean(locations[p.id])),
+    [visibleParks, locations]
   );
 
   const handleFitPins = useCallback(() => {
@@ -522,8 +531,21 @@ function MapWorkspace({
           </select>
 
           <span className="text-xs text-faint tabular-nums">
-            {pinnedParks.length} / {parks.length} pinned
+            {pinnedParks.length} / {visibleParks.length} pinned
+            {hiddenTempCount > 0 ? ` (${hiddenTempCount} outside temp)` : ''}
           </span>
+
+          {monthIndex !== null && (
+            <label className="inline-flex h-8 items-center gap-1.5 pl-1 text-xs text-muted cursor-pointer whitespace-nowrap">
+              <input
+                type="checkbox"
+                checked={hideOutsideTemp}
+                onChange={(e) => setHideOutsideTemp(e.target.checked)}
+                className="rounded border-line accent-ink"
+              />
+              Within {maxH}°/{minL}°
+            </label>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -578,12 +600,12 @@ function MapWorkspace({
             Click any campground to pin &amp; zoom
           </div>
           <div className="flex-1 divide-y divide-line-soft overflow-y-auto">
-            {parks.length === 0 ? (
+            {visibleParks.length === 0 ? (
               <div className="px-4 py-10 text-center text-xs text-muted">
                 No campgrounds match your filters.
               </div>
             ) : (
-              parks.map((park) => {
+              visibleParks.map((park) => {
                 const isPinned = Boolean(locations[park.id]);
                 const notFound = Boolean(notFoundIds[park.id]);
                 const isSelected = focusParkId === park.id;

@@ -133,6 +133,7 @@ interface SearchParkInput {
   ridbFacilityId?: string;
   campflareSupported: boolean;
   campflareFacilityId?: string;
+  inSeason?: boolean;
 }
 
 interface RigAvailabilityFilter {
@@ -157,7 +158,17 @@ interface OpenSiteDetail {
 
 interface ParkAvailabilityResult {
   parkId: number;
-  status: 'available' | 'full' | 'unsupported_private' | 'needs_mapping' | 'unconfigured' | 'error';
+  status:
+    | 'available'
+    | 'rig_mismatch'
+    | 'full'
+    | 'not_booking_yet'
+    | 'closed'
+    | 'fcfs'
+    | 'unsupported_private'
+    | 'needs_mapping'
+    | 'unconfigured'
+    | 'error';
   openSites?: number;
   totalOpenSites?: number;
   note?: string;
@@ -710,6 +721,7 @@ async function start() {
           /^[A-Za-z0-9_-]{1,96}$/.test(p.campflareFacilityId)
             ? p.campflareFacilityId
             : undefined,
+        inSeason: typeof p.inSeason === 'boolean' ? p.inSeason : undefined,
       }));
 
     const rawRig =
@@ -759,6 +771,9 @@ async function start() {
     const nightDates = Array.from({ length: nights }, (_, i) => addDaysIso(body.checkIn as string, i));
     const startDate = nightDates[0];
     const endDate = nightDates[nightDates.length - 1];
+    const daysAhead = Math.round(
+      (Date.parse(`${startDate}T00:00:00Z`) - Date.now()) / 86_400_000
+    );
 
     const supportedParks: SearchParkInput[] = [];
     for (const p of validParks) {
@@ -929,15 +944,39 @@ async function start() {
       const resolved = resolvedByParkId.get(p.id)!;
       const rows = availabilityByCampgroundId.get(resolved.campgroundId);
       if (!rows) {
-        results[p.id] = {
-          parkId: p.id,
-          status: 'full',
-          openSites: 0,
-          note:
-            resolved.status === 'closed'
-              ? 'Listed as closed on Campflare — check park notice before traveling.'
-              : `No live openings returned for ${startDate} (${nights}n).`,
-        };
+        if (resolved.status === 'closed') {
+          results[p.id] = {
+            parkId: p.id,
+            status: 'closed',
+            openSites: 0,
+            totalOpenSites: 0,
+            note: 'Listed as closed on Campflare — check park notice before traveling.',
+          };
+        } else if (daysAhead >= 170 && p.inSeason !== false) {
+          results[p.id] = {
+            parkId: p.id,
+            status: 'not_booking_yet',
+            openSites: 0,
+            totalOpenSites: 0,
+            note: `Not booking yet — dates are likely past the booking window (${startDate}).`,
+          };
+        } else if (p.inSeason === false) {
+          results[p.id] = {
+            parkId: p.id,
+            status: 'closed',
+            openSites: 0,
+            totalOpenSites: 0,
+            note: `Closed seasonally for ${startDate}.`,
+          };
+        } else {
+          results[p.id] = {
+            parkId: p.id,
+            status: 'not_booking_yet',
+            openSites: 0,
+            totalOpenSites: 0,
+            note: `Bookings not open or no live calendar returned for ${startDate} (${nights}n).`,
+          };
+        }
         continue;
       }
 
@@ -954,9 +993,14 @@ async function start() {
       let totalAvailable = 0;
       let rigMatchingAvailable = 0;
       let fcfsCount = 0;
+      const statusCounts: Record<string, number> = {};
       const openSitesList: OpenSiteDetail[] = [];
 
       for (const cs of rows) {
+        for (const d of nightDates) {
+          const val = cs.availability[d] ?? 'missing';
+          statusCounts[val] = (statusCounts[val] || 0) + 1;
+        }
         const isAllAvailable = nightDates.every((d) => cs.availability[d] === 'available');
         const isAllFcfs =
           !isAllAvailable &&
@@ -1044,31 +1088,109 @@ async function start() {
       } else if (totalAvailable > 0 && specs.length > 0) {
         results[p.id] = {
           parkId: p.id,
-          status: 'full',
+          status: 'rig_mismatch',
           openSites: 0,
           totalOpenSites: totalAvailable,
-          note: `0 sites match your requirements (${totalAvailable} other site${totalAvailable === 1 ? '' : 's'} open) for ${startDate}`,
+          note: `0 sites fit your rig (${totalAvailable} other site${totalAvailable === 1 ? '' : 's'} open) for ${startDate}`,
           openSiteDetails,
         };
       } else if (fcfsCount > 0) {
         results[p.id] = {
           parkId: p.id,
-          status: 'full',
+          status: 'fcfs',
           openSites: 0,
           totalOpenSites: 0,
-          note: `0 reservable openings (${fcfsCount} first-come-first-serve) for ${startDate}`,
+          note: `First-come, first-served only (${fcfsCount} walk-up site${fcfsCount === 1 ? '' : 's'}) for ${startDate}`,
         };
       } else {
-        results[p.id] = {
-          parkId: p.id,
-          status: 'full',
-          openSites: 0,
-          totalOpenSites: 0,
-          note:
-            resolved.status === 'closed'
-              ? 'Listed as closed on Campflare for these dates.'
-              : `No openings found for ${startDate} (${nights}n)`,
-        };
+        const availableNights = statusCounts['available'] || 0;
+        const reservedNights = statusCounts['reserved'] || 0;
+        const notReleasedNights =
+          (statusCounts['not-yet-released'] || 0) + (statusCounts['not-reservable'] || 0);
+        const unknownNights = statusCounts['unknown'] || 0;
+        const closedNights = statusCounts['closed'] || 0;
+
+        if (notReleasedNights > 0) {
+          results[p.id] = {
+            parkId: p.id,
+            status: 'not_booking_yet',
+            openSites: 0,
+            totalOpenSites: 0,
+            note: `Not booking yet — reservations have not opened for ${startDate} (${nights}n).`,
+          };
+        } else if (reservedNights > 0 || availableNights > 0) {
+          results[p.id] = {
+            parkId: p.id,
+            status: 'full',
+            openSites: 0,
+            totalOpenSites: 0,
+            note:
+              availableNights > 0
+                ? `No consecutive ${nights}-night opening on one site for ${startDate}`
+                : `Booked full — no openings found for ${startDate} (${nights}n)`,
+          };
+        } else if (closedNights > 0 && unknownNights === 0) {
+          if (resolved.status === 'closed') {
+            results[p.id] = {
+              parkId: p.id,
+              status: 'closed',
+              openSites: 0,
+              totalOpenSites: 0,
+              note: `Listed as closed on Campflare for ${startDate} (${nights}n).`,
+            };
+          } else if (daysAhead >= 170 && p.inSeason !== false) {
+            results[p.id] = {
+              parkId: p.id,
+              status: 'not_booking_yet',
+              openSites: 0,
+              totalOpenSites: 0,
+              note: `Not booking yet — dates are past the park's booking window (${startDate}).`,
+            };
+          } else if (p.inSeason === false) {
+            results[p.id] = {
+              parkId: p.id,
+              status: 'closed',
+              openSites: 0,
+              totalOpenSites: 0,
+              note: `Closed seasonally for ${startDate} (${nights}n).`,
+            };
+          } else {
+            results[p.id] = {
+              parkId: p.id,
+              status: 'closed',
+              openSites: 0,
+              totalOpenSites: 0,
+              note: `Closed / not reservable for ${startDate} (${nights}n).`,
+            };
+          }
+        } else if (resolved.status === 'closed') {
+          results[p.id] = {
+            parkId: p.id,
+            status: 'closed',
+            openSites: 0,
+            totalOpenSites: 0,
+            note: `Listed as closed on Campflare for ${startDate} (${nights}n).`,
+          };
+        } else if (p.inSeason === false && daysAhead < 170) {
+          results[p.id] = {
+            parkId: p.id,
+            status: 'closed',
+            openSites: 0,
+            totalOpenSites: 0,
+            note: `Closed seasonally for ${startDate} (${nights}n).`,
+          };
+        } else {
+          results[p.id] = {
+            parkId: p.id,
+            status: 'not_booking_yet',
+            openSites: 0,
+            totalOpenSites: 0,
+            note:
+              daysAhead >= 170
+                ? `Not booking yet — reservation window is not open for ${startDate} (${nights}n).`
+                : `Not booking yet (or live calendar unavailable) for ${startDate} (${nights}n).`,
+          };
+        }
       }
     }
 

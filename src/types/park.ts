@@ -105,7 +105,8 @@ export interface FilterState {
   price: '' | PriceTier;
   openInMonth: number | null;
   hideClosed: boolean;
-  sortBy: 'season' | 'drive' | 'name' | 'julyHigh' | 'janLow';
+  withinTemp?: boolean;
+  sortBy: 'season' | 'drive' | 'name' | 'julyHigh' | 'janLow' | 'monthHigh';
   sortDir: 'asc' | 'desc';
 }
 
@@ -171,7 +172,11 @@ export interface ParkAvailabilityResult {
   parkId: number;
   status:
     | 'available'
+    | 'rig_mismatch'
     | 'full'
+    | 'not_booking_yet'
+    | 'closed'
+    | 'fcfs'
     | 'unsupported_private'
     | 'needs_mapping'
     | 'unconfigured'

@@ -115,29 +115,45 @@ export function MatrixView({
           </span>
         </div>
 
-        <div className="inline-flex items-center rounded-lg border border-line bg-surface p-0.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => onTempModeChange('actual')}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-              tempMode === 'actual'
-                ? 'bg-subtle text-ink'
-                : 'text-muted hover:text-ink'
+            onClick={() => onSortChange('monthHigh')}
+            className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+              sortBy === 'monthHigh'
+                ? 'border-ink bg-ink text-surface'
+                : 'border-line bg-surface text-muted hover:text-ink'
             }`}
+            title={`Sort by ${MONTHS[hlMonth ?? 6]} high temperature`}
           >
-            Actual °F
+            {MONTHS[hlMonth ?? 6]} high
+            {renderSortIcon('monthHigh')}
           </button>
-          <button
-            type="button"
-            onClick={() => onTempModeChange('delta')}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-              tempMode === 'delta'
-                ? 'bg-subtle text-ink'
-                : 'text-muted hover:text-ink'
-            }`}
-          >
-            vs. Durham
-          </button>
+
+          <div className="inline-flex items-center rounded-lg border border-line bg-surface p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onTempModeChange('actual')}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                tempMode === 'actual'
+                  ? 'bg-subtle text-ink'
+                  : 'text-muted hover:text-ink'
+              }`}
+            >
+              Actual °F
+            </button>
+            <button
+              type="button"
+              onClick={() => onTempModeChange('delta')}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                tempMode === 'delta'
+                  ? 'bg-subtle text-ink'
+                  : 'text-muted hover:text-ink'
+              }`}
+            >
+              vs. Durham
+            </button>
+          </div>
         </div>
       </div>
 

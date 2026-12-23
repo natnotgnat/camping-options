@@ -217,16 +217,21 @@ export function formatStaySummary(checkIn: string, nights: number): string {
   return `${fmt(start)} – ${fmt(end)} (${nights} night${nights === 1 ? '' : 's'})`;
 }
 
-export function getMonthsForTrip(query: TripQuery): number[] {
+export function getStayMonthOccurrences(query: TripQuery): number[] {
   if (query.mode === 'month') return [query.month];
   const [y, m, d] = query.checkIn.split('-').map(Number);
   if (!y || !m || !d) return [query.month];
-  const months = new Set<number>();
-  for (let i = 0; i <= query.nights; i++) {
+  const count = Math.max(1, query.nights);
+  const months: number[] = [];
+  for (let i = 0; i < count; i++) {
     const dt = new Date(y, m - 1, d + i);
-    months.add(dt.getMonth());
+    months.push(dt.getMonth());
   }
-  return Array.from(months).sort((a, b) => a - b);
+  return months;
+}
+
+export function getMonthsForTrip(query: TripQuery): number[] {
+  return Array.from(new Set(getStayMonthOccurrences(query))).sort((a, b) => a - b);
 }
 
 export function getTripWindowLabel(query: TripQuery): string {
@@ -264,6 +269,7 @@ export interface RankedTripMatch {
   missingCarriers: CellCarrierKey[];
   unknownCarriers: CellCarrierKey[];
   withinDrive: boolean;
+  withinTempLimits: boolean;
   monthsLabel: string;
 }
 
@@ -274,8 +280,9 @@ export function rankParksForTrip(
   maxH: number,
   minL: number
 ): RankedTripMatch[] {
-  const tripMonths = getMonthsForTrip(query);
-  const monthsLabel = tripMonths.map((i) => MONTHS[i]).join(' / ');
+  const stayMonths = getStayMonthOccurrences(query);
+  const uniqueMonths = Array.from(new Set(stayMonths)).sort((a, b) => a - b);
+  const monthsLabel = uniqueMonths.map((i) => MONTHS[i]).join(' / ');
 
   return parks
     .filter((p) => !p.isHome)
@@ -283,16 +290,17 @@ export function rankParksForTrip(
     .filter((p) => !query.jellystoneOnly || p.type === 'jellystone')
     .filter((p) => p.drive <= query.maxDrive)
     .map((park) => {
-      const openAllNights = tripMonths.every((mi) => isParkOpen(park, mi));
+      const openAllNights = uniqueMonths.every((mi) => isParkOpen(park, mi));
       const closedAlert = isClosedAlert(park);
 
-      const highs = tripMonths.map((mi) => park.t[mi][0]);
-      const lows = tripMonths.map((mi) => park.t[mi][1]);
+      const highs = stayMonths.map((mi) => park.t[mi][0]);
+      const lows = stayMonths.map((mi) => park.t[mi][1]);
       const avgHigh = Math.round(highs.reduce((a, b) => a + b, 0) / highs.length);
       const avgLow = Math.round(lows.reduce((a, b) => a + b, 0) / lows.length);
 
       const comfort = classifyTemp(avgHigh, avgLow, maxH, minL);
       const margin = comfortMargin(avgHigh, avgLow, maxH, minL);
+      const withinTempLimits = avgHigh <= maxH && avgLow >= minL;
 
       const matchedActivities = query.activities.filter((a) => park.acts.includes(a));
       const missingActivities = query.activities.filter((a) => !park.acts.includes(a));
@@ -386,6 +394,7 @@ export function rankParksForTrip(
         missingCarriers,
         unknownCarriers,
         withinDrive: true,
+        withinTempLimits,
         monthsLabel,
       };
     })
@@ -415,6 +424,10 @@ export function rankParksForTrip(
       }
       // Rig fits before rig issues
       if (a.rigFits !== b.rigFits) return a.rigFits ? -1 : 1;
+      // For marginal / outside temps, put wider comfort margin (cooler in summer / warmer in winter) first
+      if (a.comfort !== 'ideal' && a.margin !== b.margin) {
+        return b.margin - a.margin;
+      }
       // Shorter drive time first, then wider comfort margin
       if (a.park.drive !== b.park.drive) return a.park.drive - b.park.drive;
       return b.margin - a.margin;

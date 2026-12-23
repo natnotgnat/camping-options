@@ -55,6 +55,7 @@ const DEFAULT_FILTERS: FilterState = {
   price: '',
   openInMonth: null,
   hideClosed: false,
+  withinTemp: false,
   sortBy: 'season',
   sortDir: 'desc',
 };
@@ -195,8 +196,8 @@ export function App() {
   );
 
   const filteredParks = useMemo(
-    () => filterAndSortParks(allParks, filters, maxH, minL),
-    [allParks, filters, maxH, minL]
+    () => filterAndSortParks(allParks, filters, maxH, minL, hlMonth),
+    [allParks, filters, maxH, minL, hlMonth]
   );
 
   const stats = useMemo(() => {
@@ -243,6 +244,7 @@ export function App() {
     if (filters.price) n++;
     if (filters.openInMonth !== null) n++;
     if (filters.hideClosed) n++;
+    if (filters.withinTemp) n++;
     return n;
   }, [filters]);
 
@@ -719,6 +721,33 @@ export function App() {
                   className="rounded border-line accent-ink"
                 />
                 Hide closed
+              </label>
+
+              <label
+                className="inline-flex h-8 items-center gap-1.5 px-1.5 text-xs text-muted cursor-pointer whitespace-nowrap"
+                title={
+                  (filters.openInMonth ?? hlMonth) !== null
+                    ? `Only show parks ≤ ${maxH}°F high and ≥ ${minL}°F low in ${
+                        MONTHS[(filters.openInMonth ?? hlMonth)!]
+                      }`
+                    : `Only show parks with at least 1 month ≤ ${maxH}°F high and ≥ ${minL}°F low`
+                }
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(filters.withinTemp)}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      withinTemp: e.target.checked,
+                    }))
+                  }
+                  className="rounded border-line accent-ink"
+                />
+                Within {maxH}°/{minL}°
+                {(filters.openInMonth ?? hlMonth) !== null
+                  ? ` (${MONTHS[(filters.openInMonth ?? hlMonth)!]})`
+                  : ''}
               </label>
 
               {activeFilterCount > 0 && (

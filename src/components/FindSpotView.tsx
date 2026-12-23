@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Bell,
   Calendar,
+  Check,
   ChevronDown,
   ChevronUp,
   Columns2,
@@ -40,6 +41,7 @@ import {
   formatPriceShort,
   formatSeason,
   getCellSignalSummary,
+  isParkOpen,
   LEVEL_STYLE,
 } from '../utils/climate';
 import {
@@ -111,7 +113,11 @@ function MatchCard({
   const cellInfo = getCellSignalSummary(park);
   const amenityItems = formatAmenityLabels(park).slice(0, 4);
   const showAlertButton =
-    canCheckLive && booking.campflareSupported && availability?.status === 'full';
+    canCheckLive &&
+    booking.campflareSupported &&
+    (availability?.status === 'full' ||
+      availability?.status === 'rig_mismatch' ||
+      availability?.status === 'not_booking_yet');
 
   return (
     <article
@@ -338,19 +344,33 @@ function MatchCard({
                     ? 'text-forest'
                     : availability?.status === 'full'
                     ? 'text-red-700 dark:text-red-400'
+                    : availability?.status === 'rig_mismatch' ||
+                      availability?.status === 'closed'
+                    ? 'text-amber-800 dark:text-amber-300'
+                    : availability?.status === 'not_booking_yet'
+                    ? 'text-cool'
+                    : availability?.status === 'fcfs'
+                    ? 'text-ink/80'
                     : 'text-muted'
                 }`}
               >
                 {isChecking
                   ? 'Checking live openings...'
-                  : availability?.note || (canCheckLive ? 'Check live openings for your dates' : 'Book directly on park portal')}
+                  : availability?.note ||
+                    (canCheckLive
+                      ? 'Check live openings for your dates'
+                      : 'Book directly on park portal')}
               </span>
               <div className="flex items-center gap-1.5 shrink-0">
                 {showAlertButton && (
                   <button
                     type="button"
                     onClick={() => onOpenAlert(park)}
-                    className="inline-flex h-7 items-center gap-1 rounded-md border border-amber-600/40 bg-amber-500/10 px-2 text-xs font-semibold text-amber-800 hover:bg-amber-500/20 dark:text-amber-300 whitespace-nowrap cursor-pointer"
+                    className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                      availability?.status === 'not_booking_yet'
+                        ? 'border-cool/40 bg-cool/10 text-cool hover:bg-cool/20'
+                        : 'border-amber-600/40 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
+                    }`}
                   >
                     <Bell className="h-3 w-3" />
                     Set alert
@@ -459,9 +479,10 @@ export function FindSpotView({
 }: FindSpotViewProps) {
   const [showRigEditor, setShowRigEditor] = useState(false);
   const [showOutside, setShowOutside] = useState(false);
+  const [showOutsideTemp, setShowOutsideTemp] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [layoutMode, setLayoutMode] = useState<'split' | 'list' | 'map'>('split');
-  const [sortBy, setSortBy] = useState<'best' | 'drive' | 'price' | 'cell' | 'rvmax'>('best');
+  const [sortBy, setSortBy] = useState<'best' | 'temp' | 'drive' | 'price' | 'cell' | 'rvmax'>('best');
   const [activeParkId, setActiveParkId] = useState<number | null>(null);
 
   const [newRigName, setNewRigName] = useState('');
@@ -472,9 +493,11 @@ export function FindSpotView({
 
   const [apiStatus, setApiStatus] = useState<AvailabilityApiStatus | null>(null);
   const [checkingAvail, setCheckingAvail] = useState(false);
+  const [availProgress, setAvailProgress] = useState<{ done: number; total: number } | null>(null);
   const [checkingParkIds, setCheckingParkIds] = useState<Set<number>>(new Set());
   const [availNotice, setAvailNotice] = useState('');
   const [availResults, setAvailResults] = useState<Record<number, ParkAvailabilityResult>>({});
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [alertPark, setAlertPark] = useState<Park | null | undefined>(undefined);
   const [savedAlerts, setSavedAlerts] = useState<SavedCampflareAlert[]>(() => loadSavedAlerts());
   const bulkCheckSeqRef = useRef(0);
@@ -506,6 +529,7 @@ export function FindSpotView({
 
   const sortMatches = (items: RankedTripMatch[]): RankedTripMatch[] => {
     if (sortBy === 'best') return items;
+    const isWarmTrip = items.some((m) => m.avgHigh >= 74);
     const priceScore = (p: Park) => {
       if (p.priceRange && p.priceRange[0] > 0) return p.priceRange[0];
       return p.price === '$' ? 30 : p.price === '$$' ? 55 : 85;
@@ -518,6 +542,12 @@ export function FindSpotView({
       return vals.length ? Math.max(...vals) : -1;
     };
     return [...items].sort((a, b) => {
+      if (sortBy === 'temp') {
+        if (isWarmTrip) {
+          return a.avgHigh - b.avgHigh || b.margin - a.margin || a.park.drive - b.park.drive;
+        }
+        return b.avgHigh - a.avgHigh || b.avgLow - a.avgLow || a.park.drive - b.park.drive;
+      }
       if (sortBy === 'drive') {
         return a.park.drive - b.park.drive || b.margin - a.margin;
       }
@@ -535,20 +565,68 @@ export function FindSpotView({
   };
 
   const bestMatches = useMemo(
-    () => sortMatches(ranked.filter((m) => m.bucket === 'best')),
+    () => sortMatches(ranked.filter((m) => m.withinTempLimits && m.bucket === 'best')),
     [ranked, sortBy]
   );
   const goodMatches = useMemo(
-    () => sortMatches(ranked.filter((m) => m.bucket === 'good')),
+    () => sortMatches(ranked.filter((m) => m.withinTempLimits && m.bucket === 'good')),
     [ranked, sortBy]
+  );
+  const tempExcludedCount = useMemo(
+    () => ranked.filter((m) => !m.withinTempLimits).length,
+    [ranked]
   );
   const outsideMatches = useMemo(
-    () => sortMatches(ranked.filter((m) => m.bucket === 'outside')),
-    [ranked, sortBy]
+    () =>
+      sortMatches(
+        ranked.filter((m) => m.bucket === 'outside' && (showOutsideTemp || m.withinTempLimits))
+      ),
+    [ranked, sortBy, showOutsideTemp]
   );
+
+  const availContextKey = `${query.mode}:${
+    query.mode === 'dates' ? query.checkIn : query.month
+  }:${query.nights}:${activeRig.maxLengthFt}:${activeRig.hookupPref}`;
+
+  useEffect(() => {
+    bulkCheckSeqRef.current += 1;
+    setCheckingAvail(false);
+    setAvailProgress(null);
+    setAvailResults({});
+    setAvailNotice('');
+  }, [availContextKey]);
+
+  const visibleBestMatches = useMemo(
+    () =>
+      onlyAvailable
+        ? bestMatches.filter((m) => availResults[m.park.id]?.status === 'available')
+        : bestMatches,
+    [onlyAvailable, bestMatches, availResults]
+  );
+  const visibleGoodMatches = useMemo(
+    () =>
+      onlyAvailable
+        ? goodMatches.filter((m) => availResults[m.park.id]?.status === 'available')
+        : goodMatches,
+    [onlyAvailable, goodMatches, availResults]
+  );
+
   const mapMatches = useMemo(
-    () => (showOutside ? [...bestMatches, ...goodMatches, ...outsideMatches] : [...bestMatches, ...goodMatches]),
-    [showOutside, bestMatches, goodMatches, outsideMatches]
+    () =>
+      onlyAvailable
+        ? [...visibleBestMatches, ...visibleGoodMatches]
+        : showOutside
+        ? [...bestMatches, ...goodMatches, ...outsideMatches]
+        : [...bestMatches, ...goodMatches],
+    [
+      onlyAvailable,
+      showOutside,
+      visibleBestMatches,
+      visibleGoodMatches,
+      bestMatches,
+      goodMatches,
+      outsideMatches,
+    ]
   );
 
   const handleSelectOnMap = (id: number | null, fromPin?: boolean) => {
@@ -624,7 +702,14 @@ export function FindSpotView({
   };
 
   const handleCheckAvailability = async () => {
-    const targets = [...bestMatches, ...goodMatches].slice(0, 50).map((m) => {
+    const checkInDate = query.mode === 'dates' ? query.checkIn : getUpcomingFridayIso(0);
+    const stayNights = query.mode === 'dates' ? query.nights : 2;
+    const checkInMonth =
+      checkInDate.length >= 7
+        ? Math.max(0, Math.min(11, Number(checkInDate.slice(5, 7)) - 1))
+        : query.month;
+
+    const targets = [...bestMatches, ...goodMatches].map((m) => {
       const info = getBookingInfo(m.park);
       return {
         id: m.park.id,
@@ -635,54 +720,86 @@ export function FindSpotView({
         ridbFacilityId: m.park.ridbFacilityId,
         campflareSupported: info.campflareSupported,
         campflareFacilityId: m.park.campflareFacilityId,
+        inSeason: isParkOpen(m.park, checkInMonth),
       };
     });
 
     if (targets.length === 0) return;
 
-    const checkInDate = query.mode === 'dates' ? query.checkIn : getUpcomingFridayIso(0);
-    const stayNights = query.mode === 'dates' ? query.nights : 2;
     const seq = ++bulkCheckSeqRef.current;
 
     setCheckingAvail(true);
     setAvailNotice('');
+    setAvailProgress({ done: 0, total: targets.length });
+
+    const accumulated: Record<number, ParkAvailabilityResult> = {};
+    let unconfigured = false;
+
     try {
-      const res = await fetch('/api/availability/search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          checkIn: checkInDate,
-          nights: stayNights,
-          parks: targets,
-          rigFilter: {
-            minLengthFt: activeRig.maxLengthFt,
-            hookupPref: activeRig.hookupPref,
-          },
-        }),
-      });
-      const data = (await res.json()) as {
-        configured?: boolean;
-        baseUrlReady?: boolean;
-        results?: Record<number, ParkAvailabilityResult>;
-        error?: string;
-      };
-      if (seq !== bulkCheckSeqRef.current) return;
-      if (!res.ok) {
-        setAvailNotice(data.error || 'Unable to check availability right now.');
-        return;
+      const chunkSize = 50;
+      for (let i = 0; i < targets.length; i += chunkSize) {
+        if (seq !== bulkCheckSeqRef.current) return;
+        const chunk = targets.slice(i, i + chunkSize);
+        const res = await fetch('/api/availability/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            checkIn: checkInDate,
+            nights: stayNights,
+            parks: chunk,
+            rigFilter: {
+              minLengthFt: activeRig.maxLengthFt,
+              hookupPref: activeRig.hookupPref,
+            },
+          }),
+        });
+        const data = (await res.json()) as {
+          configured?: boolean;
+          baseUrlReady?: boolean;
+          results?: Record<number, ParkAvailabilityResult>;
+          error?: string;
+        };
+        if (seq !== bulkCheckSeqRef.current) return;
+        if (!res.ok) {
+          setAvailNotice(data.error || 'Unable to check availability right now.');
+          return;
+        }
+        const chunkMap = data.results || {};
+        Object.assign(accumulated, chunkMap);
+        setAvailResults((prev) => ({ ...prev, ...chunkMap }));
+        setAvailProgress({ done: Math.min(i + chunk.length, targets.length), total: targets.length });
+        if (!data.configured) {
+          unconfigured = true;
+          break;
+        }
       }
-      const resultMap = data.results || {};
-      setAvailResults(resultMap);
-      if (!data.configured) {
+
+      if (unconfigured) {
         setAvailNotice(
           'Live availability is ready once CAMPFLARE_API_KEY is added to server secrets. Use the booking buttons below to check official portals directly.'
         );
       } else {
-        const openCount = Object.values(resultMap).filter((r) => r.status === 'available').length;
+        const vals = targets.map((t) => accumulated[t.id]).filter(Boolean);
+        const openCount = vals.filter((r) => r.status === 'available').length;
+        const fullCount = vals.filter((r) => r.status === 'full').length;
+        const notBookingCount = vals.filter((r) => r.status === 'not_booking_yet').length;
+        const closedCount = vals.filter((r) => r.status === 'closed').length;
+        const rigMismatchCount = vals.filter((r) => r.status === 'rig_mismatch').length;
+        const fcfsCount = vals.filter((r) => r.status === 'fcfs').length;
+        const untrackedCount = vals.filter(
+          (r) => r.status === 'unsupported_private' || r.status === 'needs_mapping'
+        ).length;
+
+        const breakdown: string[] = [`${openCount} open`];
+        if (fullCount > 0) breakdown.push(`${fullCount} booked full`);
+        if (notBookingCount > 0) breakdown.push(`${notBookingCount} not booking yet`);
+        if (closedCount > 0) breakdown.push(`${closedCount} closed`);
+        if (rigMismatchCount > 0) breakdown.push(`${rigMismatchCount} rig mismatch`);
+        if (fcfsCount > 0) breakdown.push(`${fcfsCount} walk-up/FCFS`);
+        if (untrackedCount > 0) breakdown.push(`${untrackedCount} private/untracked`);
+
         setAvailNotice(
-          `Checked ${targets.length} matching parks for ${checkInDate} (${stayNights}n) — ${openCount} ${
-            openCount === 1 ? 'has' : 'have'
-          } openings.`
+          `Checked ${targets.length} parks for ${checkInDate} (${stayNights}n): ${breakdown.join(' · ')}`
         );
       }
     } catch {
@@ -692,6 +809,20 @@ export function FindSpotView({
     } finally {
       if (seq === bulkCheckSeqRef.current) {
         setCheckingAvail(false);
+        setAvailProgress(null);
+      }
+    }
+  };
+
+  const handleToggleOnlyAvailable = () => {
+    const next = !onlyAvailable;
+    setOnlyAvailable(next);
+    if (next) {
+      setShowOutside(false);
+      const targets = [...bestMatches, ...goodMatches];
+      const hasMissing = targets.some((m) => !availResults[m.park.id]);
+      if (targets.length > 0 && hasMissing && apiStatus?.configured !== false && !checkingAvail) {
+        void handleCheckAvailability();
       }
     }
   };
@@ -700,6 +831,10 @@ export function FindSpotView({
     const info = getBookingInfo(park);
     const checkInDate = query.mode === 'dates' ? query.checkIn : getUpcomingFridayIso(0);
     const stayNights = query.mode === 'dates' ? query.nights : 2;
+    const checkInMonth =
+      checkInDate.length >= 7
+        ? Math.max(0, Math.min(11, Number(checkInDate.slice(5, 7)) - 1))
+        : query.month;
 
     setCheckingParkIds((prev) => {
       const next = new Set(prev);
@@ -723,6 +858,7 @@ export function FindSpotView({
               ridbFacilityId: park.ridbFacilityId,
               campflareSupported: info.campflareSupported,
               campflareFacilityId: park.campflareFacilityId,
+              inSeason: isParkOpen(park, checkInMonth),
             },
           ],
           rigFilter: {
@@ -785,6 +921,9 @@ export function FindSpotView({
       amenities: [],
       requiredCarriers: [],
     });
+    setShowOutsideTemp(false);
+    setOnlyAvailable(false);
+    setAvailProgress(null);
     setAvailResults({});
     setAvailNotice('');
   };
@@ -834,7 +973,7 @@ export function FindSpotView({
               )}
             </p>
             <p className="mt-0.5 text-[13px] text-muted">
-              Ideal weather: highs ≤ <span className="tabular-nums">{maxH}°F</span>, lows ≥{' '}
+              Temp limits: highs ≤ <span className="tabular-nums">{maxH}°F</span>, lows ≥{' '}
               <span className="tabular-nums">{minL}°F</span>
             </p>
           </div>
@@ -1301,13 +1440,36 @@ export function FindSpotView({
       <div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
         <div className="text-sm text-ink">
           <span className="font-semibold tabular-nums">
-            {bestMatches.length + goodMatches.length} campgrounds
+            {onlyAvailable
+              ? `${visibleBestMatches.length + visibleGoodMatches.length} open campgrounds`
+              : `${bestMatches.length + goodMatches.length} campgrounds`}
           </span>{' '}
-          <span className="text-muted">within {query.maxDrive} hrs</span>
-          {outsideMatches.length > 0 && (
+          <span className="text-muted">
+            {onlyAvailable
+              ? `(of ${bestMatches.length + goodMatches.length} within ${query.maxDrive} hrs)`
+              : `within ${query.maxDrive} hrs`}
+          </span>
+          {!onlyAvailable && outsideMatches.length > 0 && (
             <span className="hidden text-faint sm:inline">
               {' '}
-              · {outsideMatches.length} outside limits
+              · {outsideMatches.length} outside other limits
+            </span>
+          )}
+          {tempExcludedCount > 0 && (
+            <span className="text-xs text-faint">
+              {' '}
+              · {tempExcludedCount} outside {maxH}°/{minL}°{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !showOutsideTemp;
+                  setShowOutsideTemp(next);
+                  if (next) setShowOutside(true);
+                }}
+                className="font-medium text-muted underline decoration-line underline-offset-2 hover:text-ink cursor-pointer"
+              >
+                {showOutsideTemp ? 'Hide' : 'Show'}
+              </button>
             </span>
           )}
           {apiStatus?.configured && availNotice && (
@@ -1332,7 +1494,27 @@ export function FindSpotView({
             ) : (
               <Calendar className="h-3.5 w-3.5" />
             )}
-            {checkingAvail ? 'Checking...' : 'Check all availability'}
+            {checkingAvail
+              ? availProgress && availProgress.total > 50
+                ? `Checking ${availProgress.done}/${availProgress.total}…`
+                : 'Checking…'
+              : 'Check all availability'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleOnlyAvailable}
+            disabled={bestMatches.length + goodMatches.length === 0 || apiStatus?.configured === false}
+            aria-pressed={onlyAvailable}
+            title="Search all matching campgrounds and show only parks with open sites"
+            className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-45 lg:h-9 lg:text-xs ${
+              onlyAvailable
+                ? 'border-forest bg-forest/15 font-semibold text-forest'
+                : 'border-line bg-surface font-medium text-ink hover:bg-subtle'
+            }`}
+          >
+            {onlyAvailable && <Check className="h-3.5 w-3.5" />}
+            Only available
           </button>
 
           <div
@@ -1344,6 +1526,7 @@ export function FindSpotView({
             {(
               [
                 { key: 'best', label: 'Best' },
+                { key: 'temp', label: 'Temp' },
                 { key: 'drive', label: 'Distance' },
                 { key: 'price', label: 'Price' },
                 { key: 'cell', label: 'Cell' },
@@ -1448,45 +1631,105 @@ export function FindSpotView({
           {/* Ranked Cards Column */}
           <div className="space-y-5 min-w-0">
             {/* Results: Empty State */}
-            {bestMatches.length === 0 && goodMatches.length === 0 && (
-              <div className="rounded-xl border border-line bg-surface px-6 py-12 text-center">
-                <p className="text-sm font-medium text-ink">
-                  No campgrounds match every constraint right now.
-                </p>
-                <p className="mt-1 text-xs text-muted">
-                  Try expanding your drive radius, relaxing rig requirements, or checking the outside-limits list below.
-                </p>
-                <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  {query.maxDrive < 5 && (
-                    <button
-                      type="button"
-                      onClick={() => onQueryChange({ ...query, maxDrive: 5 })}
-                      className="rounded-lg bg-ink px-3.5 py-2 text-xs font-medium text-surface hover:opacity-90 cursor-pointer"
-                    >
-                      Expand to ≤ 5h
-                    </button>
-                  )}
-                  {query.activities.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => onQueryChange({ ...query, activities: [] })}
-                      className="rounded-lg border border-line bg-canvas px-3.5 py-2 text-xs font-medium text-ink hover:bg-subtle cursor-pointer"
-                    >
-                      Clear activities
-                    </button>
-                  )}
+            {visibleBestMatches.length === 0 && visibleGoodMatches.length === 0 && (
+              bestMatches.length + goodMatches.length > 0 && onlyAvailable ? (
+                checkingAvail ? (
+                  <div className="rounded-xl border border-line bg-surface px-6 py-12 text-center">
+                    <Loader2 className="mx-auto h-5 w-5 animate-spin text-forest" />
+                    <p className="mt-3 text-sm font-medium text-ink">
+                      Searching availability across {bestMatches.length + goodMatches.length} matching campgrounds…
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      {availProgress
+                        ? `Checked ${availProgress.done} of ${availProgress.total} so far.`
+                        : 'Parks with live openings will appear here as soon as they respond.'}
+                    </p>
+                  </div>
+                ) : Object.keys(availResults).length === 0 ? (
+                  <div className="rounded-xl border border-line bg-surface px-6 py-12 text-center">
+                    <p className="text-sm font-medium text-ink">
+                      Availability hasn&apos;t been searched for these dates or site settings yet.
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      Search all {bestMatches.length + goodMatches.length} matching campgrounds to see which ones have open sites.
+                    </p>
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleCheckAvailability()}
+                        className="rounded-lg bg-forest px-3.5 py-2 text-xs font-semibold text-forest-ink hover:opacity-90 cursor-pointer"
+                      >
+                        Search all availability
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOnlyAvailable(false)}
+                        className="rounded-lg border border-line bg-canvas px-3.5 py-2 text-xs font-medium text-ink hover:bg-subtle cursor-pointer"
+                      >
+                        Show all {bestMatches.length + goodMatches.length} parks
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-line bg-surface px-6 py-12 text-center">
+                    <p className="text-sm font-medium text-ink">
+                      No campgrounds have matching live openings for{' '}
+                      {query.mode === 'dates' ? query.checkIn : 'these dates'}.
+                    </p>
+                    {availNotice && (
+                      <p className="mt-1.5 text-xs text-muted">{availNotice}</p>
+                    )}
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setOnlyAvailable(false)}
+                        className="rounded-lg bg-ink px-3.5 py-2 text-xs font-medium text-surface hover:opacity-90 cursor-pointer"
+                      >
+                        Show all {bestMatches.length + goodMatches.length} parks
+                      </button>
+                    </div>
+                  </div>
+                )
+              ) : (
+                <div className="rounded-xl border border-line bg-surface px-6 py-12 text-center">
+                  <p className="text-sm font-medium text-ink">
+                    No campgrounds match every constraint right now.
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    Try expanding your drive radius, relaxing rig requirements, or checking the outside-limits list below.
+                  </p>
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    {query.maxDrive < 5 && (
+                      <button
+                        type="button"
+                        onClick={() => onQueryChange({ ...query, maxDrive: 5 })}
+                        className="rounded-lg bg-ink px-3.5 py-2 text-xs font-medium text-surface hover:opacity-90 cursor-pointer"
+                      >
+                        Expand to ≤ 5h
+                      </button>
+                    )}
+                    {query.activities.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onQueryChange({ ...query, activities: [] })}
+                        className="rounded-lg border border-line bg-canvas px-3.5 py-2 text-xs font-medium text-ink hover:bg-subtle cursor-pointer"
+                      >
+                        Clear activities
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )
             )}
 
             {/* Best Matches */}
-            {bestMatches.length > 0 && (
+            {visibleBestMatches.length > 0 && (
               <section className="space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="text-base font-semibold text-ink">
                     Best matches{' '}
                     <span className="font-mono text-xs font-normal text-faint tabular-nums">
-                      ({bestMatches.length})
+                      ({visibleBestMatches.length})
                     </span>
                   </h2>
                   <span className="text-xs text-faint">
@@ -1500,7 +1743,7 @@ export function FindSpotView({
                       : 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3'
                   }
                 >
-                  {bestMatches.map((m) => (
+                  {visibleBestMatches.map((m) => (
                     <MatchCard
                       key={m.park.id}
                       match={m}
@@ -1521,13 +1764,13 @@ export function FindSpotView({
             )}
 
             {/* Good Alternatives */}
-            {goodMatches.length > 0 && (
+            {visibleGoodMatches.length > 0 && (
               <section className="space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="text-base font-semibold text-ink">
                     Good alternatives{' '}
                     <span className="font-mono text-xs font-normal text-faint tabular-nums">
-                      ({goodMatches.length})
+                      ({visibleGoodMatches.length})
                     </span>
                   </h2>
                   <span className="text-xs text-faint">
@@ -1541,7 +1784,7 @@ export function FindSpotView({
                       : 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3'
                   }
                 >
-                  {goodMatches.map((m) => (
+                  {visibleGoodMatches.map((m) => (
                     <MatchCard
                       key={m.park.id}
                       match={m}
@@ -1562,7 +1805,7 @@ export function FindSpotView({
             )}
 
             {/* Outside Limits / Closed */}
-            {outsideMatches.length > 0 && (
+            {!onlyAvailable && outsideMatches.length > 0 && (
               <section className="space-y-3 border-t border-line-soft pt-4">
                 <button
                   type="button"

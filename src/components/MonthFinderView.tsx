@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { AlertTriangle, Star } from 'lucide-react';
 import type { ComfortLevel, Park, UserParkMeta } from '../types/park';
 import { ACTIVITY_META, DURHAM_HOME, FULL_MONTHS, MONTHS } from '../data/parks';
@@ -42,8 +43,16 @@ export function MonthFinderView({
   onToggleFavorite,
   onInspectPark,
 }: MonthFinderViewProps) {
+  const [showOutsideTemp, setShowOutsideTemp] = useState(false);
+
   const nonHome = parks.filter((p) => !p.isHome);
   const openParks = nonHome.filter((p) => isParkOpen(p, monthIndex));
+  const inTempParks = openParks.filter((p) => {
+    const [h, l] = p.t[monthIndex];
+    return h <= maxH && l >= minL;
+  });
+  const outTempCount = openParks.length - inTempParks.length;
+  const visibleParks = showOutsideTemp ? openParks : inTempParks;
   const closedCount = nonHome.length - openParks.length;
   const [homeH, homeL] = DURHAM_HOME.t[monthIndex];
 
@@ -58,14 +67,28 @@ export function MonthFinderView({
             </h2>
             <p className="text-xs text-muted">
               Durham baseline: <span className="font-mono tabular-nums">{homeH}° / {homeL}°F</span> ·{' '}
-              <span className="font-mono tabular-nums">{openParks.length}</span> open
+              <span className="font-mono tabular-nums">{inTempParks.length}</span> open within limits
+              {outTempCount > 0 && ` · ${outTempCount} outside ${maxH}°/${minL}°`}
               {closedCount > 0 && ` · ${closedCount} seasonally closed`}
             </p>
           </div>
-          <span className="text-xs text-faint">
-            Using AC limit <span className="font-mono tabular-nums">{maxH}°F</span> · Heat limit{' '}
-            <span className="font-mono tabular-nums">{minL}°F</span>
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            {outTempCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowOutsideTemp((v) => !v)}
+                className="rounded-md border border-line bg-canvas px-2.5 py-1 text-xs font-medium text-muted hover:text-ink cursor-pointer"
+              >
+                {showOutsideTemp
+                  ? 'Hide outside temp'
+                  : `Show outside temp (${outTempCount})`}
+              </button>
+            )}
+            <span className="text-xs text-faint">
+              Using AC limit <span className="font-mono tabular-nums">{maxH}°F</span> · Heat limit{' '}
+              <span className="font-mono tabular-nums">{minL}°F</span>
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">
@@ -96,21 +119,25 @@ export function MonthFinderView({
       </div>
 
       {/* Grouped results */}
-      {openParks.length === 0 ? (
+      {visibleParks.length === 0 ? (
         <div className="rounded-xl border border-line bg-surface px-6 py-12 text-center text-sm text-muted">
-          No matching campgrounds are open in {FULL_MONTHS[monthIndex]}.
+          {openParks.length === 0
+            ? `No matching campgrounds are open in ${FULL_MONTHS[monthIndex]}.`
+            : `No open campgrounds stay within ${maxH}°F high / ${minL}°F low in ${FULL_MONTHS[monthIndex]}.`}
         </div>
       ) : (
         <div className="space-y-5">
-          {GROUPS.map((group) => {
-            const items = openParks
+          {GROUPS.filter((group) => showOutsideTemp || (group.key !== 'hot' && group.key !== 'cold')).map((group) => {
+            const items = visibleParks
               .filter((p) =>
                 group.levels.includes(classifyTemp(p.t[monthIndex][0], p.t[monthIndex][1], maxH, minL))
               )
               .sort((a, b) => {
                 const ma = comfortMargin(a.t[monthIndex][0], a.t[monthIndex][1], maxH, minL);
                 const mb = comfortMargin(b.t[monthIndex][0], b.t[monthIndex][1], maxH, minL);
-                return mb - ma || a.drive - b.drive;
+                if (mb !== ma) return mb - ma;
+                if (homeH >= 72) return a.t[monthIndex][0] - b.t[monthIndex][0] || a.drive - b.drive;
+                return a.drive - b.drive;
               });
 
             if (items.length === 0) return null;
