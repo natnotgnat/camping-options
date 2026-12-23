@@ -482,7 +482,9 @@ export function FindSpotView({
   const [showOutsideTemp, setShowOutsideTemp] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [layoutMode, setLayoutMode] = useState<'split' | 'list' | 'map'>('split');
-  const [sortBy, setSortBy] = useState<'best' | 'temp' | 'drive' | 'price' | 'cell' | 'rvmax'>('best');
+  const [sortBy, setSortBy] = useState<
+    'best' | 'temp' | 'activities' | 'drive' | 'price' | 'cell' | 'rvmax'
+  >('best');
   const [activeParkId, setActiveParkId] = useState<number | null>(null);
 
   const [newRigName, setNewRigName] = useState('');
@@ -542,6 +544,12 @@ export function FindSpotView({
       return vals.length ? Math.max(...vals) : -1;
     };
     return [...items].sort((a, b) => {
+      if (sortBy === 'activities') {
+        return (
+          b.matchedActivities.length - a.matchedActivities.length ||
+          a.park.drive - b.park.drive
+        );
+      }
       if (sortBy === 'temp') {
         if (isWarmTrip) {
           return a.avgHigh - b.avgHigh || b.margin - a.margin || a.park.drive - b.park.drive;
@@ -1371,6 +1379,19 @@ export function FindSpotView({
               Jellystone
             </button>
           </div>
+          {query.activities.length > 0 && (
+            <label className="mt-2.5 inline-flex items-center gap-1.5 text-xs text-muted cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(query.requireAllActivities)}
+                onChange={(e) =>
+                  onQueryChange({ ...query, requireAllActivities: e.target.checked })
+                }
+                className="rounded border-line accent-ink"
+              />
+              Require all selected activities (hide parks missing any)
+            </label>
+          )}
         </div>
 
         {/* Row 3: Multi-select Amenities & Cell Signal (unknown data stays included & flagged) */}
@@ -1527,6 +1548,7 @@ export function FindSpotView({
               [
                 { key: 'best', label: 'Best' },
                 { key: 'temp', label: 'Temp' },
+                { key: 'activities', label: 'Activities' },
                 { key: 'drive', label: 'Distance' },
                 { key: 'price', label: 'Price' },
                 { key: 'cell', label: 'Cell' },

@@ -950,7 +950,7 @@ async function start() {
             status: 'closed',
             openSites: 0,
             totalOpenSites: 0,
-            note: 'Listed as closed on Campflare — check park notice before traveling.',
+            note: 'Campground closed for these dates.',
           };
         } else if (daysAhead >= 170 && p.inSeason !== false) {
           results[p.id] = {
@@ -958,7 +958,7 @@ async function start() {
             status: 'not_booking_yet',
             openSites: 0,
             totalOpenSites: 0,
-            note: `Not booking yet — dates are likely past the booking window (${startDate}).`,
+            note: 'Not booking yet — reservations not open yet for these dates.',
           };
         } else if (p.inSeason === false) {
           results[p.id] = {
@@ -966,7 +966,7 @@ async function start() {
             status: 'closed',
             openSites: 0,
             totalOpenSites: 0,
-            note: `Closed seasonally for ${startDate}.`,
+            note: 'Campground closed for these dates.',
           };
         } else {
           results[p.id] = {
@@ -974,7 +974,7 @@ async function start() {
             status: 'not_booking_yet',
             openSites: 0,
             totalOpenSites: 0,
-            note: `Bookings not open or no live calendar returned for ${startDate} (${nights}n).`,
+            note: 'Not booking yet — reservations not open yet for these dates.',
           };
         }
         continue;
@@ -1091,7 +1091,7 @@ async function start() {
           status: 'rig_mismatch',
           openSites: 0,
           totalOpenSites: totalAvailable,
-          note: `0 sites fit your rig (${totalAvailable} other site${totalAvailable === 1 ? '' : 's'} open) for ${startDate}`,
+          note: `0 sites fit your rig requirements (${totalAvailable} other site${totalAvailable === 1 ? '' : 's'} open)`,
           openSiteDetails,
         };
       } else if (fcfsCount > 0) {
@@ -1100,7 +1100,7 @@ async function start() {
           status: 'fcfs',
           openSites: 0,
           totalOpenSites: 0,
-          note: `First-come, first-served only (${fcfsCount} walk-up site${fcfsCount === 1 ? '' : 's'}) for ${startDate}`,
+          note: `First-come, first-served only (${fcfsCount} walk-up site${fcfsCount === 1 ? '' : 's'})`,
         };
       } else {
         const availableNights = statusCounts['available'] || 0;
@@ -1110,13 +1110,13 @@ async function start() {
         const unknownNights = statusCounts['unknown'] || 0;
         const closedNights = statusCounts['closed'] || 0;
 
-        if (notReleasedNights > 0) {
+        if (notReleasedNights > 0 || daysAhead >= 170) {
           results[p.id] = {
             parkId: p.id,
             status: 'not_booking_yet',
             openSites: 0,
             totalOpenSites: 0,
-            note: `Not booking yet — reservations have not opened for ${startDate} (${nights}n).`,
+            note: 'Not booking yet — reservations not open yet for these dates.',
           };
         } else if (reservedNights > 0 || availableNights > 0) {
           results[p.id] = {
@@ -1124,60 +1124,15 @@ async function start() {
             status: 'full',
             openSites: 0,
             totalOpenSites: 0,
-            note:
-              availableNights > 0
-                ? `No consecutive ${nights}-night opening on one site for ${startDate}`
-                : `Booked full — no openings found for ${startDate} (${nights}n)`,
+            note: 'Booked full — no openings found for these dates.',
           };
-        } else if (closedNights > 0 && unknownNights === 0) {
-          if (resolved.status === 'closed') {
-            results[p.id] = {
-              parkId: p.id,
-              status: 'closed',
-              openSites: 0,
-              totalOpenSites: 0,
-              note: `Listed as closed on Campflare for ${startDate} (${nights}n).`,
-            };
-          } else if (daysAhead >= 170 && p.inSeason !== false) {
-            results[p.id] = {
-              parkId: p.id,
-              status: 'not_booking_yet',
-              openSites: 0,
-              totalOpenSites: 0,
-              note: `Not booking yet — dates are past the park's booking window (${startDate}).`,
-            };
-          } else if (p.inSeason === false) {
-            results[p.id] = {
-              parkId: p.id,
-              status: 'closed',
-              openSites: 0,
-              totalOpenSites: 0,
-              note: `Closed seasonally for ${startDate} (${nights}n).`,
-            };
-          } else {
-            results[p.id] = {
-              parkId: p.id,
-              status: 'closed',
-              openSites: 0,
-              totalOpenSites: 0,
-              note: `Closed / not reservable for ${startDate} (${nights}n).`,
-            };
-          }
-        } else if (resolved.status === 'closed') {
+        } else if (closedNights > 0 || resolved.status === 'closed' || p.inSeason === false) {
           results[p.id] = {
             parkId: p.id,
             status: 'closed',
             openSites: 0,
             totalOpenSites: 0,
-            note: `Listed as closed on Campflare for ${startDate} (${nights}n).`,
-          };
-        } else if (p.inSeason === false && daysAhead < 170) {
-          results[p.id] = {
-            parkId: p.id,
-            status: 'closed',
-            openSites: 0,
-            totalOpenSites: 0,
-            note: `Closed seasonally for ${startDate} (${nights}n).`,
+            note: 'Campground closed for these dates.',
           };
         } else {
           results[p.id] = {
@@ -1185,10 +1140,7 @@ async function start() {
             status: 'not_booking_yet',
             openSites: 0,
             totalOpenSites: 0,
-            note:
-              daysAhead >= 170
-                ? `Not booking yet — reservation window is not open for ${startDate} (${nights}n).`
-                : `Not booking yet (or live calendar unavailable) for ${startDate} (${nights}n).`,
+            note: 'Not booking yet — reservations not open yet for these dates.',
           };
         }
       }

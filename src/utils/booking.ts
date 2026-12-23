@@ -359,7 +359,14 @@ export function rankParksForTrip(
       // flagged on the card. Only confirmed false/zero values move a park to
       // the 'outside' bucket (still visible, never hidden).
       let bucket: RankedTripMatch['bucket'];
-      if (closedAlert || !openAllNights || !rigFits || !goodClimate || !noConfirmedMissingAmenity) {
+      if (
+        closedAlert ||
+        !openAllNights ||
+        !rigFits ||
+        !goodClimate ||
+        !noConfirmedMissingAmenity ||
+        (query.requireAllActivities && missingActivities.length > 0)
+      ) {
         bucket = 'outside';
       } else if (
         comfort === 'ideal' &&
@@ -403,12 +410,16 @@ export function rankParksForTrip(
       if (bucketOrder[a.bucket] !== bucketOrder[b.bucket]) {
         return bucketOrder[a.bucket] - bucketOrder[b.bucket];
       }
-      // Within bucket: open > closed alert
+      // Within bucket: more matched activities first
+      const aActs = a.matchedActivities.length;
+      const bActs = b.matchedActivities.length;
+      if (bActs !== aActs) return bActs - aActs;
+      // Open > closed alert
       if (a.openAllNights !== b.openAllNights) return a.openAllNights ? -1 : 1;
       if (a.closedAlert !== b.closedAlert) return a.closedAlert ? 1 : -1;
-      // More confirmed matched activities, amenities & carriers first
-      const aConfirmed = a.matchedActivities.length + a.matchedAmenities.length + a.matchedCarriers.length;
-      const bConfirmed = b.matchedActivities.length + b.matchedAmenities.length + b.matchedCarriers.length;
+      // More confirmed matched amenities & carriers first
+      const aConfirmed = a.matchedAmenities.length + a.matchedCarriers.length;
+      const bConfirmed = b.matchedAmenities.length + b.matchedCarriers.length;
       if (bConfirmed !== aConfirmed) {
         return bConfirmed - aConfirmed;
       }

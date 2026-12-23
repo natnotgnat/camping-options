@@ -99,6 +99,8 @@ export interface FilterState {
   region: '' | Region;
   maxDrive: number;
   activity: '' | ActivityKey;
+  activities?: ActivityKey[];
+  requireAllActivities?: boolean;
   hookup: '' | 'full' | 'ok';
   type: '' | 'state' | 'private' | 'jellystone';
   rvlen: number;
@@ -106,7 +108,7 @@ export interface FilterState {
   openInMonth: number | null;
   hideClosed: boolean;
   withinTemp?: boolean;
-  sortBy: 'season' | 'drive' | 'name' | 'julyHigh' | 'janLow' | 'monthHigh';
+  sortBy: 'season' | 'drive' | 'name' | 'julyHigh' | 'janLow' | 'monthHigh' | 'activities';
   sortDir: 'asc' | 'desc';
 }
 
@@ -125,6 +127,7 @@ export interface TripQuery {
   nights: number; // 1-14
   month: number; // 0-11
   activities: ActivityKey[];
+  requireAllActivities?: boolean;
   maxDrive: number;
   activeRigId: string;
   hideClosed: boolean;

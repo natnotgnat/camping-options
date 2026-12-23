@@ -274,25 +274,67 @@ export function filterAndSortParks(
   const q = filters.search.trim().toLowerCase();
   const targetTempMonth = filters.openInMonth ?? hlMonth;
   const sortTempMonth = hlMonth ?? filters.openInMonth ?? 6;
+  const queryActs =
+    filters.activities && filters.activities.length > 0
+      ? filters.activities
+      : filters.activity
+      ? [filters.activity]
+      : [];
 
   return parks
     .filter((p) => {
-      if (p.isHome) return !q && !filters.activity && !filters.hookup && !filters.type && !filters.price && !filters.rvlen && !filters.withinTemp;
-      if (q && !p.name.toLowerCase().includes(q) && !p.region.toLowerCase().includes(q) && !p.notes.toLowerCase().includes(q) && !p.state.toLowerCase().includes(q)) {
+      if (p.isHome)
+        return (
+          !q &&
+          queryActs.length === 0 &&
+          !filters.hookup &&
+          !filters.type &&
+          !filters.price &&
+          !filters.rvlen &&
+          !filters.withinTemp
+        );
+      if (
+        q &&
+        !p.name.toLowerCase().includes(q) &&
+        !p.region.toLowerCase().includes(q) &&
+        !p.notes.toLowerCase().includes(q) &&
+        !p.state.toLowerCase().includes(q)
+      ) {
         return false;
       }
       if (filters.state && p.state !== filters.state) return false;
       if (filters.region && p.region !== filters.region) return false;
       if (p.drive > filters.maxDrive) return false;
-      if (filters.activity && !p.acts.includes(filters.activity)) return false;
+      if (queryActs.length > 0) {
+        if (filters.requireAllActivities) {
+          if (!queryActs.every((a) => p.acts.includes(a))) return false;
+        } else {
+          if (!queryActs.some((a) => p.acts.includes(a))) return false;
+        }
+      }
       if (filters.hookup === 'full' && p.hookup !== 'full') return false;
       if (filters.hookup === 'ok' && p.hookup === 'lim') return false;
-      if (filters.type === 'state' && p.type && p.type !== 'state' && p.type !== 'nps') return false;
-      if (filters.type === 'private' && p.type !== 'private' && p.type !== 'jellystone') return false;
+      if (
+        filters.type === 'state' &&
+        p.type &&
+        p.type !== 'state' &&
+        p.type !== 'nps'
+      )
+        return false;
+      if (
+        filters.type === 'private' &&
+        p.type !== 'private' &&
+        p.type !== 'jellystone'
+      )
+        return false;
       if (filters.type === 'jellystone' && p.type !== 'jellystone') return false;
       if (filters.rvlen > 0 && p.rvmax > 0 && p.rvmax < filters.rvlen) return false;
       if (filters.price && p.price !== filters.price) return false;
-      if (filters.openInMonth !== null && !isParkOpen(p, filters.openInMonth)) return false;
+      if (
+        filters.openInMonth !== null &&
+        !isParkOpen(p, filters.openInMonth)
+      )
+        return false;
       if (filters.hideClosed && isClosedAlert(p)) return false;
       if (filters.withinTemp) {
         if (targetTempMonth !== null) {
@@ -308,10 +350,16 @@ export function filterAndSortParks(
       if (a.isHome) return -1;
       if (b.isHome) return 1;
       const mult = filters.sortDir === 'asc' ? 1 : -1;
+      if (filters.sortBy === 'activities' && queryActs.length > 0) {
+        const matchA = queryActs.filter((act) => a.acts.includes(act)).length;
+        const matchB = queryActs.filter((act) => b.acts.includes(act)).length;
+        if (matchB !== matchA) return matchB - matchA;
+      }
       if (filters.sortBy === 'season') {
         const diff = countGoodMonths(b, maxH, minL) - countGoodMonths(a, maxH, minL);
         if (diff !== 0) return filters.sortDir === 'desc' ? diff : -diff;
-        const idealDiff = countIdealMonths(b, maxH, minL) - countIdealMonths(a, maxH, minL);
+        const idealDiff =
+          countIdealMonths(b, maxH, minL) - countIdealMonths(a, maxH, minL);
         if (idealDiff !== 0) return filters.sortDir === 'desc' ? idealDiff : -idealDiff;
         return a.drive - b.drive;
       }
