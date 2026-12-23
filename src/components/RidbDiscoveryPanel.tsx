@@ -45,6 +45,11 @@ function inferRegionFromCoords(state: StateCode, lng: number): { region: Region;
     if (lng <= -77.1) return { region: 'Piedmont', tempOffset: 0 };
     return { region: 'Coast', tempOffset: 1 };
   }
+  if (state === 'MD') {
+    if (lng <= -78.0) return { region: 'Mountains', tempOffset: -5 };
+    if (lng <= -76.7) return { region: 'Piedmont', tempOffset: -2 };
+    return { region: 'Coast', tempOffset: 0 };
+  }
   // SC
   if (lng <= -82.6) return { region: 'Foothills', tempOffset: -2 };
   if (lng <= -80.4) return { region: 'Piedmont', tempOffset: 2 };
@@ -236,7 +241,7 @@ export function RidbDiscoveryPanel({
           Connect Recreation.gov (free API)
         </h3>
         <p className="leading-relaxed text-muted">
-          Once connected, you can search federal campgrounds across NC, VA, SC, TN, WV, and GA—including National Parks, Army Corps lakes, and National Forests—check real electric hookups and RV length limits, and add them straight to your planner and map.
+          Once connected, you can search federal campgrounds across NC, VA, SC, TN, WV, GA, and MD—including National Parks, Army Corps lakes, and National Forests—check real electric hookups and RV length limits, and add them straight to your planner and map.
         </p>
         <ol className="list-decimal space-y-1.5 pl-5 text-[13px] text-ink/90">
           <li>
@@ -281,6 +286,7 @@ export function RidbDiscoveryPanel({
           <option value="TN">TN</option>
           <option value="WV">WV</option>
           <option value="GA">GA</option>
+          <option value="MD">MD</option>
         </select>
 
         <select

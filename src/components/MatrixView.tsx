@@ -15,6 +15,7 @@ import {
   formatDrive,
   formatHookup,
   formatParkType,
+  formatPriceShort,
   formatSeason,
   isClosedAlert,
   isParkOpen,
@@ -46,6 +47,10 @@ interface MatrixViewProps {
   onDeleteCustom: (id: number) => void;
   onResetFilters: () => void;
   dark: boolean;
+  defaultCheckIn?: string;
+  defaultNights?: number;
+  defaultMinRvLength?: number;
+  defaultHookupPref?: '' | 'full' | 'ok';
 }
 
 export function MatrixView({
@@ -71,6 +76,10 @@ export function MatrixView({
   onDeleteCustom,
   onResetFilters,
   dark,
+  defaultCheckIn,
+  defaultNights,
+  defaultMinRvLength,
+  defaultHookupPref,
 }: MatrixViewProps) {
   const selectedPark = parks.find((p) => p.id === selectedId) || null;
   const compareFull = compareIds.length >= 4;
@@ -300,7 +309,7 @@ export function MatrixView({
                             <span aria-hidden="true"> · </span>
                             <span>{formatHookup(park)}</span>
                             <span aria-hidden="true"> · </span>
-                            <span className="font-mono tabular-nums">{park.price}</span>
+                            <span className="font-mono tabular-nums">{formatPriceShort(park) || park.price}</span>
                             {park.season !== 'year' && (
                               <>
                                 <span aria-hidden="true"> · </span>
@@ -394,6 +403,10 @@ export function MatrixView({
           inCompare={compareIds.includes(selectedPark.id)}
           compareFull={compareFull}
           dark={dark}
+          defaultCheckIn={defaultCheckIn}
+          defaultNights={defaultNights}
+          defaultMinRvLength={defaultMinRvLength}
+          defaultHookupPref={defaultHookupPref}
           onClose={() => onSelectPark(null)}
           onToggleFavorite={onToggleFavorite}
           onToggleVisited={onToggleVisited}

@@ -131,22 +131,137 @@ export function formatHookup(park: Park): string {
 
 export function formatHookupPlain(park: Park): string {
   if (park.isHome) return 'Home base';
-  if (park.hookup === 'full') return 'Full hookups';
-  if (park.hookup === 'lim') return 'Limited electric';
-  return 'Water & electric';
+  if (park.hookup === 'full') return 'Full hookup';
+  if (park.hookup === 'lim') return 'Limited / no hookup';
+  return 'Electric + water';
 }
 
 export function formatHookupLong(park: Park): string {
-  if (park.hookup === 'full') return 'Full hookup (Water / Electric / Sewer)';
-  if (park.hookup === 'lim') return 'Limited electric (2 sites only)';
-  return 'Water + Electric';
+  if (park.hookup === 'full') return 'Full hookup (water, electric, sewer)';
+  if (park.hookup === 'lim') return 'Limited / no hookup';
+  return 'Electric + water';
 }
 
 export function formatPriceLong(park: Park): string {
+  if (park.priceRange && park.priceRange.length === 2) {
+    const [minP, maxP] = park.priceRange;
+    if (minP > 0 && maxP >= minP) {
+      if (maxP > 400 || minP === maxP) return `From $${minP}/night`;
+      return `$${minP}–$${maxP}/night`;
+    }
+  }
   if (park.type === 'nps') return '~$28 no hookups / $35 utilities (recreation.gov)';
   if (park.price === '$') return 'State park · ~$20–35 / night';
   if (park.price === '$$') return 'Private · ~$40–65 / night';
   return 'Resort / Jellystone · ~$65–100 / night';
+}
+
+export function formatPriceShort(park: Park): string | null {
+  if (park.priceRange && park.priceRange.length === 2) {
+    const [minP, maxP] = park.priceRange;
+    if (minP > 0 && maxP >= minP) {
+      if (maxP > 400 || minP === maxP) return `From $${minP}/nt`;
+      return `$${minP}–$${maxP}/nt`;
+    }
+  }
+  return null;
+}
+
+export type CarrierSignalStatus = 'good' | 'weak' | 'none' | 'unknown';
+
+export interface CarrierCellStatus {
+  name: string;
+  status: CarrierSignalStatus;
+  score?: number;
+}
+
+export interface CellSignalSummary {
+  status: 'good' | 'weak' | 'none' | 'unknown';
+  /** Clear label for cards/tables (e.g. "Verizon (no AT&T, T-Mobile)", "No cell signal", "No cell data") */
+  label: string;
+  /** Short label suitable after a "Cell:" prefix */
+  shortLabel: string;
+  carriers: CarrierCellStatus[];
+}
+
+function classifyCarrierScore(score?: number): CarrierSignalStatus {
+  if (typeof score !== 'number' || !Number.isFinite(score)) return 'unknown';
+  if (score >= 0.35) return 'good';
+  if (score > 0) return 'weak';
+  return 'none';
+}
+
+export function getCellSignalSummary(park: Park): CellSignalSummary | null {
+  if (park.isHome) return null;
+  const carriers: CarrierCellStatus[] = [
+    { name: 'Verizon', status: classifyCarrierScore(park.cell?.verizon), score: park.cell?.verizon },
+    { name: 'AT&T', status: classifyCarrierScore(park.cell?.att), score: park.cell?.att },
+    { name: 'T-Mobile', status: classifyCarrierScore(park.cell?.tmobile), score: park.cell?.tmobile },
+  ];
+
+  const good = carriers.filter((c) => c.status === 'good').map((c) => c.name);
+  const weak = carriers.filter((c) => c.status === 'weak').map((c) => c.name);
+  const none = carriers.filter((c) => c.status === 'none').map((c) => c.name);
+  const unknown = carriers.filter((c) => c.status === 'unknown').map((c) => c.name);
+
+  if (unknown.length === 3) {
+    return { status: 'unknown', label: 'No cell data', shortLabel: 'No data', carriers };
+  }
+  if (none.length === 3) {
+    return { status: 'none', label: 'No cell signal', shortLabel: 'No signal', carriers };
+  }
+  if (good.length === 3) {
+    const joined = good.join(' · ');
+    return { status: 'good', label: joined, shortLabel: joined, carriers };
+  }
+
+  const headParts: string[] = [];
+  if (good.length > 0) headParts.push(good.join(' · '));
+  if (weak.length > 0) headParts.push(`${weak.join(', ')} weak`);
+
+  const tailParts: string[] = [];
+  if (none.length > 0) tailParts.push(`no ${none.join(', ')}`);
+  if (unknown.length > 0) tailParts.push(`${unknown.join(', ')} no data`);
+
+  if (headParts.length > 0) {
+    const head = headParts.join(' · ');
+    const full = tailParts.length > 0 ? `${head} (${tailParts.join(' · ')})` : head;
+    return {
+      status: good.length > 0 ? 'good' : 'weak',
+      label: full,
+      shortLabel: full,
+      carriers,
+    };
+  }
+
+  // Only none + unknown (e.g. "No Verizon, AT&T · T-Mobile no data")
+  const combined = tailParts.join(' · ');
+  const label = combined.charAt(0).toUpperCase() + combined.slice(1);
+  return {
+    status: 'none',
+    label,
+    shortLabel: label,
+    carriers,
+  };
+}
+
+export function formatCellSummary(park: Park): string | null {
+  return getCellSignalSummary(park)?.label ?? null;
+}
+
+export function formatAmenityLabels(park: Park): string[] {
+  const a = park.amenities;
+  if (!a) return [];
+  const items: string[] = [];
+  if (a.dumpStation) items.push('Dump station');
+  if (a.showers) items.push('Showers');
+  if (a.flushToilets) items.push('Flush toilets');
+  if (a.water) items.push('Potable water');
+  if (a.petsAllowed) items.push('Pets allowed');
+  if (a.pullThrough) items.push('Pull-through');
+  if (a.bigRigFriendly) items.push('Big-rig friendly');
+  if (a.wifi) items.push('Wi-Fi');
+  return items;
 }
 
 export function filterAndSortParks(

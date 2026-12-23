@@ -558,6 +558,7 @@ export function App() {
                 <option value="TN">TN</option>
                 <option value="WV">WV</option>
                 <option value="GA">GA</option>
+                <option value="MD">MD</option>
               </select>
 
               <select
@@ -630,9 +631,9 @@ export function App() {
                 }
                 className="h-8 rounded-md border border-line bg-canvas px-2 text-xs text-ink cursor-pointer"
               >
-                <option value="">All hookups</option>
-                <option value="full">Full (W/E/S) only</option>
-                <option value="ok">Exclude limited</option>
+                <option value="">No hookup</option>
+                <option value="ok">Electric + water</option>
+                <option value="full">Full hookup</option>
               </select>
 
               <select
@@ -823,6 +824,14 @@ export function App() {
             onDeleteCustom={handleDeleteCustomPark}
             onResetFilters={handleResetFilters}
             dark={dark}
+            defaultCheckIn={tripQuery.mode === 'dates' ? tripQuery.checkIn : undefined}
+            defaultNights={tripQuery.mode === 'dates' ? tripQuery.nights : 2}
+            defaultMinRvLength={
+              rigPresets.find((r) => r.id === tripQuery.activeRigId)?.maxLengthFt || 0
+            }
+            defaultHookupPref={
+              rigPresets.find((r) => r.id === tripQuery.activeRigId)?.hookupPref || ''
+            }
           />
         )}
 
@@ -887,7 +896,7 @@ export function App() {
         {/* Quiet Data Notes Footer */}
         <footer className="border-t border-line-soft pt-4 pb-6 text-[11px] leading-relaxed text-faint">
           <p>
-            Climate normals: NOAA 1991–2020 station data across all parks in NC, VA, SC, TN, WV, and GA · State Parks link to official state portals, federal campgrounds link to Recreation.gov, and private parks can be searched via Google Maps with automatic NOAA weather matching.
+            Climate normals: NOAA 1991–2020 station data across all parks in NC, VA, SC, TN, WV, GA, and MD · State Parks link to official state portals, federal campgrounds link to Recreation.gov, and private parks can be searched via Google Maps with automatic NOAA weather matching.
           </p>
           <p className="mt-1">
             Verify western NC mountain campground status before booking — Hurricane Helene (Sept 2024) recovery is ongoing.

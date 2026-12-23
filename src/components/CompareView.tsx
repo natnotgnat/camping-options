@@ -17,11 +17,14 @@ import {
   countGoodMonths,
   countIdealMonths,
   countOpenMonths,
+  formatAmenityLabels,
   formatDrive,
   formatHookupLong,
   formatParkType,
+  formatPriceShort,
   formatSeason,
   getBestMonthsSummary,
+  getCellSignalSummary,
 } from '../utils/climate';
 
 interface CompareViewProps {
@@ -290,10 +293,48 @@ export function CompareView({
                   ))}
                 </tr>
                 <tr>
-                  <td className="px-4 py-3 font-medium text-muted">Price tier</td>
+                  <td className="px-4 py-3 font-medium text-muted">Price</td>
                   {selectedParks.map((p) => (
                     <td key={p.id} className="px-4 py-3 font-mono tabular-nums text-ink">
-                      {p.price}
+                      {formatPriceShort(p) || p.price}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-muted">Cell signal</td>
+                  {selectedParks.map((p) => {
+                    const cell = getCellSignalSummary(p);
+                    return (
+                      <td
+                        key={p.id}
+                        className={`px-4 py-3 ${
+                          cell?.status === 'none'
+                            ? 'font-medium text-red-700 dark:text-red-400'
+                            : cell?.status === 'weak'
+                            ? 'font-medium text-amber-700 dark:text-amber-400'
+                            : cell?.status === 'unknown'
+                            ? 'italic text-faint'
+                            : 'text-ink'
+                        }`}
+                      >
+                        {cell?.label ?? '—'}
+                      </td>
+                    );
+                  })}
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-muted">Amenities</td>
+                  {selectedParks.map((p) => (
+                    <td key={p.id} className="px-4 py-3 text-muted">
+                      {formatAmenityLabels(p).join(' · ') || '—'}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-muted">Agency</td>
+                  {selectedParks.map((p) => (
+                    <td key={p.id} className="px-4 py-3 text-muted">
+                      {p.agency || '—'}
                     </td>
                   ))}
                 </tr>

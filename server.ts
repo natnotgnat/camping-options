@@ -11,7 +11,7 @@ const HOST = '0.0.0.0';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const FACILITY_ID_RE = /^\d{1,12}$/;
 const ALLOWED_CAMPFLARE_HOSTS = new Set(['campflare.com', 'api.campflare.com']);
-const ALLOWED_RIDB_STATES = new Set(['NC', 'VA', 'SC', 'TN', 'WV', 'GA']);
+const ALLOWED_RIDB_STATES = new Set(['NC', 'VA', 'SC', 'TN', 'WV', 'GA', 'MD']);
 const RIDB_BASE_URL = 'https://ridb.recreation.gov/api/v1';
 const DURHAM_LAT = 35.994;
 const DURHAM_LNG = -78.8986;
@@ -122,30 +122,114 @@ function extractActivityKeys(text: string): string[] {
   return [...found];
 }
 
+const DEFAULT_CAMPFLARE_BASE_URL = 'https://api.campflare.com/v2';
+
 interface SearchParkInput {
   id: number;
+  name?: string;
+  state?: string;
+  lat?: number;
+  lng?: number;
+  ridbFacilityId?: string;
   campflareSupported: boolean;
   campflareFacilityId?: string;
+}
+
+interface RigAvailabilityFilter {
+  minLengthFt: number;
+  hookupPref: '' | 'full' | 'ok';
+}
+
+interface OpenSiteDetail {
+  id: string;
+  name: string;
+  loop?: string;
+  kind?: string;
+  maxRvLength?: number | null;
+  electricHookups?: boolean | null;
+  waterHookups?: boolean | null;
+  sewerHookups?: boolean | null;
+  pullThrough?: boolean | null;
+  price?: number | null;
+  reservationUrl?: string;
+  matchesRig?: boolean;
 }
 
 interface ParkAvailabilityResult {
   parkId: number;
   status: 'available' | 'full' | 'unsupported_private' | 'needs_mapping' | 'unconfigured' | 'error';
   openSites?: number;
+  totalOpenSites?: number;
   note?: string;
+  openSiteDetails?: OpenSiteDetail[];
 }
 
-function getCampflareBaseUrl(): string | null {
+interface CampflareResolvedPark {
+  campgroundId: string;
+  status?: string;
+  statusDescription?: string;
+  hasAvailabilityData?: boolean;
+}
+
+interface CampflareCampsiteSpec {
+  id: string;
+  name: string;
+  loop?: string;
+  kind?: string;
+  allowsRv: boolean;
+  electricHookups?: boolean | null;
+  waterHookups?: boolean | null;
+  sewerHookups?: boolean | null;
+  maxRvLength?: number | null;
+  pullThrough?: boolean | null;
+  price?: number | null;
+  reservationUrl?: string;
+}
+
+const campflareResolveCache = new Map<
+  number,
+  { match: CampflareResolvedPark | null; cachedAt: number }
+>();
+const campflareCampsitesCache = new Map<
+  string,
+  { sites: CampflareCampsiteSpec[]; cachedAt: number }
+>();
+const RESOLVE_HIT_TTL_MS = 24 * 60 * 60 * 1000;
+const RESOLVE_MISS_TTL_MS = 10 * 60 * 1000;
+const CAMPSITES_TTL_MS = 12 * 60 * 60 * 1000;
+
+function getCampflareApiKey(): string | null {
+  const candidates = [
+    process.env.CAMPFLARE_API_KEY,
+    process.env.CAMPFLARE_V2_API_KEY,
+    process.env.CAMPFLARE_KEY,
+    process.env.CAMPFLARE_API_TOKEN,
+    process.env.CAMPFLARE_TOKEN,
+  ];
+  for (const val of candidates) {
+    const trimmed = val?.trim();
+    if (trimmed) return trimmed;
+  }
+  for (const [k, v] of Object.entries(process.env)) {
+    if (/camp[-_]?flare/i.test(k) && !/url|host|base/i.test(k) && typeof v === 'string' && v.trim()) {
+      return v.trim();
+    }
+  }
+  return null;
+}
+
+function getCampflareBaseUrl(): string {
   const raw = process.env.CAMPFLARE_API_BASE_URL?.trim();
-  if (!raw) return null;
+  if (!raw) return DEFAULT_CAMPFLARE_BASE_URL;
   try {
     const parsed = new URL(raw);
     if (parsed.protocol !== 'https:' || !ALLOWED_CAMPFLARE_HOSTS.has(parsed.hostname)) {
-      return null;
+      return DEFAULT_CAMPFLARE_BASE_URL;
     }
-    return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+    return `${parsed.origin}${cleanPath || '/v2'}`;
   } catch {
-    return null;
+    return DEFAULT_CAMPFLARE_BASE_URL;
   }
 }
 
@@ -155,17 +239,423 @@ function isValidIsoDate(value: unknown): value is string {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
 }
 
+function normalizeReservationUrl(rawUrl: unknown): string | undefined {
+  if (typeof rawUrl !== 'string' || !/^https:\/\//i.test(rawUrl)) return undefined;
+  if (/^https?:\/\/(www\.)?reservevaparks\.com\/web\/#!park\//i.test(rawUrl)) {
+    return 'https://reservevaparks.com/web/';
+  }
+  return rawUrl;
+}
+
+function isPublicHttpsWebhookUrl(raw: string): URL | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
+  const host = parsed.hostname.toLowerCase();
+  if (
+    !host ||
+    host === 'localhost' ||
+    host.endsWith('.local') ||
+    host === '::1' ||
+    host === '[::1]' ||
+    host === '0.0.0.0' ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+function addDaysIso(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function expandCampflareSearchName(name: string): string {
+  return name
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[—–].*$/, ' ')
+    .replace(/\bSP\b/g, 'State Park')
+    .replace(/\bSRA\b/g, 'State Recreation Area')
+    .replace(/\bNRA\b/g, 'National Recreation Area')
+    .replace(/\bNF\b/g, 'National Forest')
+    .replace(/\bNP\b/g, 'National Park')
+    .replace(/\bCG\b/g, 'Campground')
+    .replace(/\bRA\b/g, 'Recreation Area')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const STOP_WORDS = new Set([
+  'campground',
+  'camp',
+  'camping',
+  'state',
+  'park',
+  'recreation',
+  'area',
+  'national',
+  'forest',
+  'resort',
+  'the',
+  'at',
+  'and',
+  'of',
+]);
+
+function normalizeNameTokens(name: string): string[] {
+  return expandCampflareSearchName(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 1 && !STOP_WORDS.has(w));
+}
+
+interface CampflareSearchItem {
+  id?: string;
+  name?: string;
+  status?: string;
+  status_description?: string;
+  location?: {
+    latitude?: number;
+    longitude?: number;
+    address?: { state_code?: string };
+  };
+  connections?: {
+    ridb_facility_id?: string;
+  };
+  metadata?: {
+    has_availability_data?: boolean;
+  };
+}
+
+function pickBestCampflareMatch(
+  park: SearchParkInput,
+  candidates: CampflareSearchItem[]
+): CampflareResolvedPark | null {
+  if (!candidates.length) return null;
+
+  if (park.ridbFacilityId) {
+    const ridbExact = candidates.find(
+      (c) => c.id && c.connections?.ridb_facility_id === park.ridbFacilityId
+    );
+    if (ridbExact?.id) {
+      return {
+        campgroundId: ridbExact.id,
+        status: ridbExact.status,
+        statusDescription: ridbExact.status_description,
+        hasAvailabilityData: ridbExact.metadata?.has_availability_data,
+      };
+    }
+  }
+
+  const targetTokens = normalizeNameTokens(park.name || '');
+  const targetClean = expandCampflareSearchName(park.name || '').toLowerCase();
+
+  let best: { item: CampflareSearchItem; score: number } | null = null;
+  for (const cand of candidates) {
+    if (!cand.id || !cand.name) continue;
+    const candClean = cand.name.toLowerCase();
+    const candTokens = new Set(normalizeNameTokens(cand.name));
+
+    let score = 0;
+    if (candClean === targetClean) score += 100;
+    else if (targetClean && (candClean.includes(targetClean) || targetClean.includes(candClean))) {
+      score += 45;
+    }
+
+    if (targetTokens.length > 0) {
+      let overlap = 0;
+      for (const t of targetTokens) {
+        if (candTokens.has(t) || candClean.includes(t)) overlap += 1;
+      }
+      score += (overlap / targetTokens.length) * 50;
+      if (overlap === 0 && targetClean !== candClean) score -= 20;
+    }
+
+    const candState = cand.location?.address?.state_code?.toUpperCase();
+    if (park.state && candState) {
+      score += candState === park.state.toUpperCase() ? 15 : -25;
+    }
+
+    if (
+      typeof park.lat === 'number' &&
+      typeof park.lng === 'number' &&
+      typeof cand.location?.latitude === 'number' &&
+      typeof cand.location?.longitude === 'number'
+    ) {
+      const dist = haversineMiles(
+        park.lat,
+        park.lng,
+        cand.location.latitude,
+        cand.location.longitude
+      );
+      if (dist <= 3) score += 30;
+      else if (dist <= 10) score += 18;
+      else if (dist <= 20) score += 6;
+      else if (dist > 45) score -= 40;
+    }
+
+    if (cand.metadata?.has_availability_data) score += 8;
+    if (
+      /\b(shelters?|picnic|conference|banquet|hunts?|yurts?|cabins?|auditorium|amphitheater|day use)\b/i.test(
+        cand.name
+      ) &&
+      !/campground/i.test(cand.name)
+    ) {
+      score -= 60;
+    }
+
+    if (!best || score > best.score) {
+      best = { item: cand, score };
+    }
+  }
+
+  if (best && best.score >= 35 && best.item.id) {
+    return {
+      campgroundId: best.item.id,
+      status: best.item.status,
+      statusDescription: best.item.status_description,
+      hasAvailabilityData: best.item.metadata?.has_availability_data,
+    };
+  }
+  return null;
+}
+
+async function resolveCampflarePark(
+  park: SearchParkInput,
+  baseUrl: string,
+  apiKey: string
+): Promise<CampflareResolvedPark | null> {
+  if (park.campflareFacilityId) {
+    return { campgroundId: park.campflareFacilityId };
+  }
+
+  const cached = campflareResolveCache.get(park.id);
+  const now = Date.now();
+  if (cached) {
+    const ttl = cached.match ? RESOLVE_HIT_TTL_MS : RESOLVE_MISS_TTL_MS;
+    if (now - cached.cachedAt < ttl) {
+      return cached.match;
+    }
+  }
+
+  if (!park.name) return null;
+
+  const searchPost = async (body: Record<string, unknown>): Promise<CampflareSearchItem[]> => {
+    const res = await fetch(`${baseUrl}/campgrounds/search`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Authorization: apiKey,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(`AUTH_ERROR:${res.status}`);
+    }
+    if (res.status === 429) {
+      throw new Error('RATE_LIMIT');
+    }
+    if (!res.ok) return [];
+    const json = (await res.json()) as { campgrounds?: CampflareSearchItem[] };
+    return Array.isArray(json.campgrounds) ? json.campgrounds : [];
+  };
+
+  let match: CampflareResolvedPark | null = null;
+
+  if (typeof park.lat === 'number' && typeof park.lng === 'number') {
+    const nearby = await searchPost({
+      bbox: {
+        min_latitude: park.lat - 0.25,
+        max_latitude: park.lat + 0.25,
+        min_longitude: park.lng - 0.25,
+        max_longitude: park.lng + 0.25,
+      },
+      limit: 50,
+    });
+    match = pickBestCampflareMatch(park, nearby);
+  }
+
+  if (!match) {
+    const expanded = expandCampflareSearchName(park.name);
+    const byQuery = await searchPost({
+      query: expanded,
+      limit: 15,
+    });
+    match = pickBestCampflareMatch(park, byQuery);
+  }
+
+  campflareResolveCache.set(park.id, { match, cachedAt: now });
+  if (campflareResolveCache.size > 500) {
+    const oldest = campflareResolveCache.keys().next().value;
+    if (oldest !== undefined) campflareResolveCache.delete(oldest);
+  }
+  return match;
+}
+
+async function getCampflareCampsites(
+  campgroundId: string,
+  baseUrl: string,
+  apiKey: string
+): Promise<CampflareCampsiteSpec[]> {
+  const cached = campflareCampsitesCache.get(campgroundId);
+  if (cached && Date.now() - cached.cachedAt < CAMPSITES_TTL_MS) {
+    return cached.sites;
+  }
+
+  try {
+    const res = await fetch(`${baseUrl}/campground/${encodeURIComponent(campgroundId)}/campsites`, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: apiKey,
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const rows = (await res.json()) as Array<{
+      id?: string;
+      name?: string;
+      site_name?: string;
+      label?: string;
+      loop?: string;
+      area?: string;
+      section?: string;
+      kind?: string;
+      equipment?: Array<{ kind?: string }> | null;
+      electric_hookups?: boolean | null;
+      water_hookups?: boolean | null;
+      sewer_hookups?: boolean | null;
+      pull_through?: boolean | null;
+      driveway_entry?: string | null;
+      site_access?: string | null;
+      max_rv_length?: number | null;
+      max_trailer_length?: number | null;
+      price?: number | { minimum?: number; maximum?: number } | null;
+      min_price?: number | null;
+      reservation_url?: string | null;
+      booking_url?: string | null;
+      url?: string | null;
+    }>;
+    if (!Array.isArray(rows)) return [];
+    const parsed: CampflareCampsiteSpec[] = rows
+      .filter((r) => typeof r.id === 'string' && r.id)
+      .map((r) => {
+        const equipAllowsRv = Array.isArray(r.equipment)
+          ? r.equipment.some((eq) => eq.kind === 'rv' || eq.kind === 'trailer')
+          : r.kind === 'rv' || r.kind === 'standard' || r.kind === 'group';
+        const maxLen =
+          typeof r.max_rv_length === 'number' && r.max_rv_length > 0
+            ? r.max_rv_length
+            : typeof r.max_trailer_length === 'number' && r.max_trailer_length > 0
+            ? Math.round(r.max_trailer_length)
+            : null;
+        const rawName =
+          (typeof r.name === 'string' && r.name.trim()) ||
+          (typeof r.site_name === 'string' && r.site_name.trim()) ||
+          (typeof r.label === 'string' && r.label.trim()) ||
+          r.id!;
+        const rawLoop =
+          (typeof r.loop === 'string' && r.loop.trim()) ||
+          (typeof r.area === 'string' && r.area.trim()) ||
+          (typeof r.section === 'string' && r.section.trim()) ||
+          undefined;
+        const entryStr = `${r.driveway_entry || ''} ${r.site_access || ''}`.trim();
+        const pullThrough =
+          typeof r.pull_through === 'boolean'
+            ? r.pull_through
+            : entryStr
+            ? /pull[- ]?through/i.test(entryStr)
+            : null;
+        const rawPrice =
+          typeof r.price === 'number' && Number.isFinite(r.price) && r.price > 0
+            ? Math.round(r.price)
+            : r.price &&
+              typeof r.price === 'object' &&
+              typeof r.price.minimum === 'number' &&
+              r.price.minimum > 0
+            ? Math.round(r.price.minimum)
+            : typeof r.min_price === 'number' && r.min_price > 0
+            ? Math.round(r.min_price)
+            : null;
+        const urlCandidate = [r.reservation_url, r.booking_url, r.url].find(
+          (u): u is string => typeof u === 'string' && /^https:\/\//i.test(u)
+        );
+        const normalizedUrl = normalizeReservationUrl(urlCandidate);
+        const isNonRvStructure =
+          /\b(bunk\s*house|cabin|cottage|yurt|lodge|villa|suite|house|chalet|shelter|pavilion|picnic|gazebo|amphitheater|tent\s*only|walk[- ]?to|paddle[- ]?in|hike[- ]?in|boat[- ]?in)\b/i.test(
+            rawName
+          );
+        return {
+          id: r.id!,
+          name: rawName.slice(0, 64),
+          loop: rawLoop ? rawLoop.slice(0, 64) : undefined,
+          kind: r.kind,
+          allowsRv:
+            !isNonRvStructure &&
+            r.kind !== 'tent-only' &&
+            r.kind !== 'cabin' &&
+            r.kind !== 'management' &&
+            r.kind !== 'walk-to' &&
+            equipAllowsRv,
+          electricHookups: r.electric_hookups ?? null,
+          waterHookups: r.water_hookups ?? null,
+          sewerHookups: r.sewer_hookups ?? null,
+          maxRvLength: maxLen,
+          pullThrough,
+          price: rawPrice,
+          reservationUrl: normalizedUrl,
+        };
+      });
+    campflareCampsitesCache.set(campgroundId, { sites: parsed, cachedAt: Date.now() });
+    if (campflareCampsitesCache.size > 250) {
+      const oldest = campflareCampsitesCache.keys().next().value;
+      if (oldest) campflareCampsitesCache.delete(oldest);
+    }
+    return parsed;
+  } catch {
+    return [];
+  }
+}
+
+async function runWithConcurrency<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>
+): Promise<void> {
+  let idx = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (idx < items.length) {
+      const current = items[idx];
+      idx += 1;
+      await worker(current);
+    }
+  });
+  await Promise.all(runners);
+}
+
 async function start() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
 
   app.get('/api/availability/status', (_req, res) => {
-    const configured = Boolean(process.env.CAMPFLARE_API_KEY?.trim());
-    const baseUrlReady = Boolean(getCampflareBaseUrl());
+    const configured = Boolean(getCampflareApiKey());
     res.json({
       configured,
-      baseUrlReady,
+      baseUrlReady: true,
       provider: 'campflare',
     });
   });
@@ -175,6 +665,7 @@ async function start() {
       checkIn?: unknown;
       nights?: unknown;
       parks?: unknown;
+      rigFilter?: unknown;
     };
 
     if (!isValidIsoDate(body?.checkIn)) {
@@ -205,14 +696,38 @@ async function start() {
       })
       .map((p) => ({
         id: p.id,
+        name: typeof p.name === 'string' ? p.name.slice(0, 120) : undefined,
+        state: typeof p.state === 'string' ? p.state.slice(0, 4) : undefined,
+        lat: typeof p.lat === 'number' && Number.isFinite(p.lat) ? p.lat : undefined,
+        lng: typeof p.lng === 'number' && Number.isFinite(p.lng) ? p.lng : undefined,
+        ridbFacilityId:
+          typeof p.ridbFacilityId === 'string' && FACILITY_ID_RE.test(p.ridbFacilityId)
+            ? p.ridbFacilityId
+            : undefined,
         campflareSupported: p.campflareSupported,
         campflareFacilityId:
-          typeof p.campflareFacilityId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(p.campflareFacilityId)
+          typeof p.campflareFacilityId === 'string' &&
+          /^[A-Za-z0-9_-]{1,96}$/.test(p.campflareFacilityId)
             ? p.campflareFacilityId
             : undefined,
       }));
 
-    const apiKey = process.env.CAMPFLARE_API_KEY?.trim();
+    const rawRig =
+      body.rigFilter && typeof body.rigFilter === 'object'
+        ? (body.rigFilter as Record<string, unknown>)
+        : null;
+    const rigFilter: RigAvailabilityFilter = {
+      minLengthFt:
+        rawRig && typeof rawRig.minLengthFt === 'number' && Number.isFinite(rawRig.minLengthFt)
+          ? Math.max(0, Math.min(80, Math.round(rawRig.minLengthFt)))
+          : 0,
+      hookupPref:
+        rawRig && (rawRig.hookupPref === 'full' || rawRig.hookupPref === 'ok')
+          ? rawRig.hookupPref
+          : '',
+    };
+
+    const apiKey = getCampflareApiKey();
     const baseUrl = getCampflareBaseUrl();
     const results: Record<number, ParkAvailabilityResult> = {};
 
@@ -232,6 +747,7 @@ async function start() {
       }
       res.json({
         configured: false,
+        baseUrlReady: true,
         provider: 'campflare',
         checkIn: body.checkIn,
         nights,
@@ -240,91 +756,724 @@ async function start() {
       return;
     }
 
-    const checkOutDate = new Date(`${body.checkIn}T12:00:00Z`);
-    checkOutDate.setUTCDate(checkOutDate.getUTCDate() + nights);
-    const checkOut = checkOutDate.toISOString().slice(0, 10);
+    const nightDates = Array.from({ length: nights }, (_, i) => addDaysIso(body.checkIn as string, i));
+    const startDate = nightDates[0];
+    const endDate = nightDates[nightDates.length - 1];
 
+    const supportedParks: SearchParkInput[] = [];
     for (const p of validParks) {
       if (!p.campflareSupported) {
         results[p.id] = {
           parkId: p.id,
           status: 'unsupported_private',
-          note: 'Private / resort campground — not tracked by Campflare.',
+          note: 'Private / resort campground — check directly on the park site.',
         };
-        continue;
+      } else {
+        supportedParks.push(p);
       }
-      if (!p.campflareFacilityId || !baseUrl) {
-        results[p.id] = {
-          parkId: p.id,
-          status: 'needs_mapping',
-          note: !baseUrl
-            ? 'Set CAMPFLARE_API_BASE_URL from your Campflare invite docs to activate queries.'
-            : 'Campflare facility ID not mapped yet for this park.',
-        };
-        continue;
-      }
+    }
 
+    const resolvedByParkId = new Map<number, CampflareResolvedPark>();
+    let authFailureStatus: number | null = null;
+    let rateLimited = false;
+
+    await runWithConcurrency(supportedParks, 5, async (p) => {
+      if (authFailureStatus || rateLimited) return;
       try {
-        const endpoint = new URL(`${baseUrl}/availability`);
-        endpoint.searchParams.set('facilityId', p.campflareFacilityId);
-        endpoint.searchParams.set('startDate', body.checkIn);
-        endpoint.searchParams.set('endDate', checkOut);
-
-        const upstream = await fetch(endpoint.toString(), {
-          method: 'GET',
-          headers: {
-            Accept: 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-          },
-          signal: AbortSignal.timeout(8000),
-        });
-
-        if (!upstream.ok) {
+        const resolved = await resolveCampflarePark(p, baseUrl, apiKey);
+        if (resolved) {
+          resolvedByParkId.set(p.id, resolved);
+        } else {
+          results[p.id] = {
+            parkId: p.id,
+            status: 'needs_mapping',
+            note: 'No matching Campflare v2 listing found — use booking link to check.',
+          };
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.startsWith('AUTH_ERROR:')) {
+          authFailureStatus = Number(msg.split(':')[1]) || 401;
+        } else if (msg === 'RATE_LIMIT') {
+          rateLimited = true;
+        } else {
           results[p.id] = {
             parkId: p.id,
             status: 'error',
-            note: `Campflare returned HTTP ${upstream.status}.`,
+            note: 'Unable to look up park in Campflare right now.',
           };
+        }
+      }
+    });
+
+    if (authFailureStatus) {
+      res.status(502).json({
+        error: `Campflare returned HTTP ${authFailureStatus}. Check your CAMPFLARE_API_KEY.`,
+      });
+      return;
+    }
+    if (rateLimited) {
+      res.status(429).json({
+        error: 'Campflare rate limit reached. Wait a few seconds and try again.',
+      });
+      return;
+    }
+
+    const parksWithIds = supportedParks.filter((p) => {
+      const m = resolvedByParkId.get(p.id);
+      if (!m) return false;
+      if (m.hasAvailabilityData === false) {
+        results[p.id] = {
+          parkId: p.id,
+          status: 'needs_mapping',
+          note: 'Live calendar unavailable on Campflare for this park — check portal directly.',
+        };
+        return false;
+      }
+      return true;
+    });
+
+    // Fetch bulk availability in chunks of 25 (Campflare v2 limit)
+    const availabilityByCampgroundId = new Map<
+      string,
+      Array<{ campsite_id: string; availability: Record<string, string> }>
+    >();
+
+    for (let i = 0; i < parksWithIds.length; i += 25) {
+      const batchParks = parksWithIds.slice(i, i + 25);
+      const uniqueIds = Array.from(
+        new Set(batchParks.map((p) => resolvedByParkId.get(p.id)!.campgroundId))
+      );
+
+      try {
+        const upstream = await fetch(`${baseUrl}/campgrounds/availability`, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            Authorization: apiKey,
+          },
+          body: JSON.stringify({
+            campground_ids: uniqueIds,
+            start_date: startDate,
+            end_date: endDate,
+          }),
+          signal: AbortSignal.timeout(12000),
+        });
+
+        if (upstream.status === 401 || upstream.status === 403) {
+          res.status(502).json({
+            error: `Campflare returned HTTP ${upstream.status}. Check your CAMPFLARE_API_KEY.`,
+          });
+          return;
+        }
+        if (upstream.status === 429) {
+          res.status(429).json({
+            error: 'Campflare rate limit reached. Wait a few seconds and try again.',
+          });
+          return;
+        }
+        if (!upstream.ok) {
+          for (const bp of batchParks) {
+            results[bp.id] = {
+              parkId: bp.id,
+              status: 'error',
+              note: `Campflare returned HTTP ${upstream.status}.`,
+            };
+          }
           continue;
         }
 
         const payload = (await upstream.json()) as {
-          availableCount?: number;
-          sites?: unknown[];
+          campgrounds?: Array<{
+            campground_id?: string;
+            campsite_availability?: Array<{
+              campsite_id?: string;
+              availability?: Record<string, string>;
+            }>;
+          }>;
         };
-        const openSites =
-          typeof payload.availableCount === 'number'
-            ? payload.availableCount
-            : Array.isArray(payload.sites)
-            ? payload.sites.length
-            : 0;
 
-        results[p.id] = {
-          parkId: p.id,
-          status: openSites > 0 ? 'available' : 'full',
-          openSites,
-          note:
-            openSites > 0
-              ? `${openSites} open site${openSites === 1 ? '' : 's'} for ${body.checkIn} (${nights}n)`
-              : `No openings found for ${body.checkIn} (${nights}n)`,
-        };
+        for (const cg of Array.isArray(payload.campgrounds) ? payload.campgrounds : []) {
+          if (!cg.campground_id) continue;
+          const rows = (Array.isArray(cg.campsite_availability) ? cg.campsite_availability : [])
+            .filter((r) => typeof r.campsite_id === 'string' && r.availability)
+            .map((r) => ({
+              campsite_id: r.campsite_id!,
+              availability: r.availability!,
+            }));
+          availabilityByCampgroundId.set(cg.campground_id, rows);
+        }
       } catch {
+        for (const bp of batchParks) {
+          results[bp.id] = {
+            parkId: bp.id,
+            status: 'error',
+            note: 'Unable to reach Campflare availability right now.',
+          };
+        }
+      }
+    }
+
+    // Fetch campsite specs (cached in memory) for parks that returned availability or need rig matching
+    const cgIdsToInspect = parksWithIds
+      .map((p) => resolvedByParkId.get(p.id)!.campgroundId)
+      .filter((id) => availabilityByCampgroundId.has(id));
+
+    await runWithConcurrency(Array.from(new Set(cgIdsToInspect)), 6, async (cgId) => {
+      await getCampflareCampsites(cgId, baseUrl, apiKey);
+    });
+
+    for (const p of parksWithIds) {
+      if (results[p.id]) continue;
+      const resolved = resolvedByParkId.get(p.id)!;
+      const rows = availabilityByCampgroundId.get(resolved.campgroundId);
+      if (!rows) {
         results[p.id] = {
           parkId: p.id,
-          status: 'error',
-          note: 'Unable to reach Campflare right now.',
+          status: 'full',
+          openSites: 0,
+          note:
+            resolved.status === 'closed'
+              ? 'Listed as closed on Campflare — check park notice before traveling.'
+              : `No live openings returned for ${startDate} (${nights}n).`,
+        };
+        continue;
+      }
+
+      const specs = campflareCampsitesCache.get(resolved.campgroundId)?.sites || [];
+      const specById = new Map(specs.map((s) => [s.id, s]));
+      const hasElectricData = specs.some((s) => s.electricHookups === true);
+      const hasElectricWaterData = specs.some(
+        (s) => s.electricHookups === true && s.waterHookups === true
+      );
+      const hasFullData = specs.some(
+        (s) => s.electricHookups === true && s.waterHookups === true && s.sewerHookups === true
+      );
+
+      let totalAvailable = 0;
+      let rigMatchingAvailable = 0;
+      let fcfsCount = 0;
+      const openSitesList: OpenSiteDetail[] = [];
+
+      for (const cs of rows) {
+        const isAllAvailable = nightDates.every((d) => cs.availability[d] === 'available');
+        const isAllFcfs =
+          !isAllAvailable &&
+          nightDates.every((d) => cs.availability[d] === 'first-come-first-serve');
+
+        if (isAllFcfs) {
+          fcfsCount += 1;
+          continue;
+        }
+        if (!isAllAvailable) continue;
+
+        totalAvailable += 1;
+        const spec = specById.get(cs.campsite_id);
+        let matchesRig = true;
+        if (spec) {
+          if (!spec.allowsRv) matchesRig = false;
+          else if (
+            rigFilter.minLengthFt > 0 &&
+            typeof spec.maxRvLength === 'number' &&
+            spec.maxRvLength < rigFilter.minLengthFt
+          ) {
+            matchesRig = false;
+          } else if (rigFilter.hookupPref === 'ok') {
+            if (hasElectricWaterData) {
+              if (!(spec.electricHookups === true && spec.waterHookups === true)) {
+                matchesRig = false;
+              }
+            } else if (hasElectricData && spec.electricHookups === false) {
+              matchesRig = false;
+            }
+          } else if (
+            rigFilter.hookupPref === 'full' &&
+            hasFullData &&
+            !(spec.electricHookups && spec.waterHookups && spec.sewerHookups)
+          ) {
+            matchesRig = false;
+          }
+        }
+        if (matchesRig) {
+          rigMatchingAvailable += 1;
+        }
+
+        openSitesList.push({
+          id: cs.campsite_id,
+          name: spec?.name || cs.campsite_id,
+          loop: spec?.loop,
+          kind: spec?.kind,
+          maxRvLength: spec?.maxRvLength ?? null,
+          electricHookups: spec?.electricHookups ?? null,
+          waterHookups: spec?.waterHookups ?? null,
+          sewerHookups: spec?.sewerHookups ?? null,
+          pullThrough: spec?.pullThrough ?? null,
+          price: spec?.price ?? null,
+          reservationUrl: spec?.reservationUrl,
+          matchesRig,
+        });
+      }
+
+      openSitesList.sort((a, b) => {
+        if (Boolean(a.matchesRig) !== Boolean(b.matchesRig)) {
+          return a.matchesRig ? -1 : 1;
+        }
+        const loopCmp = (a.loop || '').localeCompare(b.loop || '', undefined, { numeric: true });
+        if (loopCmp !== 0) return loopCmp;
+        return a.name.localeCompare(b.name, undefined, { numeric: true });
+      });
+
+      const detailLimit = validParks.length === 1 ? 60 : 6;
+      const openSiteDetails = openSitesList.slice(0, detailLimit);
+
+      const effectiveOpen = specs.length > 0 ? rigMatchingAvailable : totalAvailable;
+      if (effectiveOpen > 0) {
+        const rigQualifier =
+          specs.length > 0 && rigMatchingAvailable < totalAvailable
+            ? ` RV-fit (${totalAvailable} total)`
+            : '';
+        results[p.id] = {
+          parkId: p.id,
+          status: 'available',
+          openSites: effectiveOpen,
+          totalOpenSites: totalAvailable,
+          note: `${effectiveOpen} open${rigQualifier} site${effectiveOpen === 1 ? '' : 's'} for ${startDate} (${nights}n)`,
+          openSiteDetails,
+        };
+      } else if (totalAvailable > 0 && specs.length > 0) {
+        results[p.id] = {
+          parkId: p.id,
+          status: 'full',
+          openSites: 0,
+          totalOpenSites: totalAvailable,
+          note: `0 sites match your requirements (${totalAvailable} other site${totalAvailable === 1 ? '' : 's'} open) for ${startDate}`,
+          openSiteDetails,
+        };
+      } else if (fcfsCount > 0) {
+        results[p.id] = {
+          parkId: p.id,
+          status: 'full',
+          openSites: 0,
+          totalOpenSites: 0,
+          note: `0 reservable openings (${fcfsCount} first-come-first-serve) for ${startDate}`,
+        };
+      } else {
+        results[p.id] = {
+          parkId: p.id,
+          status: 'full',
+          openSites: 0,
+          totalOpenSites: 0,
+          note:
+            resolved.status === 'closed'
+              ? 'Listed as closed on Campflare for these dates.'
+              : `No openings found for ${startDate} (${nights}n)`,
         };
       }
     }
 
     res.json({
       configured: true,
-      baseUrlReady: Boolean(baseUrl),
+      baseUrlReady: true,
       provider: 'campflare',
       checkIn: body.checkIn,
       nights,
       results,
     });
+  });
+
+  // --- Live Campflare v2 Campground Details & Official Notices ---
+  const liveCampgroundCache = new Map<string, { data: unknown; cachedAt: number }>();
+
+  app.get('/api/campflare/campground/:id/live', async (req, res) => {
+    const apiKey = getCampflareApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'Campflare API key is not configured.' });
+      return;
+    }
+
+    const cgId = String(req.params.id || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(cgId)) {
+      res.status(400).json({ error: 'Invalid Campflare campground ID.' });
+      return;
+    }
+
+    const cached = liveCampgroundCache.get(cgId);
+    if (cached && Date.now() - cached.cachedAt < 10 * 60 * 1000) {
+      res.json(cached.data);
+      return;
+    }
+
+    const baseUrl = getCampflareBaseUrl();
+    const headers = {
+      Accept: 'application/json',
+      Authorization: apiKey,
+    };
+
+    try {
+      const [cgRes, noticesRes] = await Promise.all([
+        fetch(`${baseUrl}/campground/${encodeURIComponent(cgId)}`, {
+          headers,
+          signal: AbortSignal.timeout(8000),
+        }),
+        fetch(`${baseUrl}/campground/${encodeURIComponent(cgId)}/notices`, {
+          headers,
+          signal: AbortSignal.timeout(8000),
+        }),
+      ]);
+
+      if (!cgRes.ok) {
+        res.status(cgRes.status === 404 ? 404 : 502).json({
+          error: `Campflare returned HTTP ${cgRes.status}.`,
+        });
+        return;
+      }
+
+      const cg = (await cgRes.json()) as Record<string, any>;
+      const noticesRaw = noticesRes.ok ? ((await noticesRes.json()) as unknown) : [];
+      const noticeRows = Array.isArray(noticesRaw)
+        ? noticesRaw
+        : noticesRaw &&
+          typeof noticesRaw === 'object' &&
+          Array.isArray((noticesRaw as { notices?: unknown[] }).notices)
+        ? (noticesRaw as { notices: unknown[] }).notices
+        : [];
+
+      const notices = noticeRows
+        .filter((n): n is Record<string, any> => Boolean(n && typeof n === 'object'))
+        .map((n) => ({
+          id: typeof n.id === 'string' ? n.id : '',
+          title: stripHtmlPlain(n.title),
+          description: stripHtmlPlain(n.description),
+          kind: typeof n.kind === 'string' ? stripHtmlPlain(n.kind) : 'info',
+          severity: typeof n.severity === 'string' ? stripHtmlPlain(n.severity) : 'info',
+          start: typeof n.start === 'string' ? n.start : undefined,
+          end: typeof n.end === 'string' ? n.end : undefined,
+          sourceName: typeof n.source?.name === 'string' ? stripHtmlPlain(n.source.name) : undefined,
+          sourceUrl:
+            typeof n.source?.url === 'string' && /^https:\/\//i.test(n.source.url)
+              ? n.source.url
+              : undefined,
+        }))
+        .filter((n) => n.title || n.description);
+
+      const livePayload = {
+        campgroundId: cgId,
+        status: cg.status === 'closed' ? 'closed' : 'open',
+        statusDescription: stripHtmlPlain(cg.status_description) || undefined,
+        checkInTime: stripHtmlPlain(cg.default_campsite_schedule?.check_in_time) || undefined,
+        checkOutTime: stripHtmlPlain(cg.default_campsite_schedule?.check_out_time) || undefined,
+        reservationUrl: normalizeReservationUrl(cg.reservation_url),
+        agencyName: stripHtmlPlain(cg.management?.agency_name) || undefined,
+        phone: stripHtmlPlain(cg.contact?.primary_phone) || undefined,
+        priceRange:
+          typeof cg.price?.minimum === 'number' && typeof cg.price?.maximum === 'number'
+            ? [Math.round(cg.price.minimum), Math.round(cg.price.maximum)]
+            : undefined,
+        cellService: cg.cell_service
+          ? {
+              verizon: typeof cg.cell_service.verizon === 'number' ? cg.cell_service.verizon : undefined,
+              att: typeof cg.cell_service.att === 'number' ? cg.cell_service.att : undefined,
+              tmobile: typeof cg.cell_service.tmobile === 'number' ? cg.cell_service.tmobile : undefined,
+            }
+          : undefined,
+        notices,
+      };
+
+      liveCampgroundCache.set(cgId, { data: livePayload, cachedAt: Date.now() });
+      if (liveCampgroundCache.size > 250) {
+        const oldest = liveCampgroundCache.keys().next().value;
+        if (oldest) liveCampgroundCache.delete(oldest);
+      }
+      res.json(livePayload);
+    } catch {
+      res.status(502).json({ error: 'Unable to load live Campflare campground details.' });
+    }
+  });
+
+  // --- Live Campflare v2 Availability Alerts & Webhook Receiver ---
+  const webhookNotificationsByAlertId = new Map<
+    string,
+    Array<{ id: string; triggeredAt: string; message: string; availableCount?: number }>
+  >();
+
+  app.post('/api/campflare/webhook', (req, res) => {
+    const payload = (req.body || {}) as Record<string, any>;
+    const alertId = typeof payload.alert_id === 'string' ? payload.alert_id.trim() : '';
+    if (/^[A-Za-z0-9_-]{1,120}$/.test(alertId)) {
+      const list = webhookNotificationsByAlertId.get(alertId) || [];
+      const rawCount = Array.isArray(payload.available_campsites)
+        ? payload.available_campsites.length
+        : typeof payload.available_count === 'number' && Number.isFinite(payload.available_count)
+        ? Math.max(0, Math.min(1000, Math.round(payload.available_count)))
+        : undefined;
+      list.unshift({
+        id:
+          typeof payload.id === 'string' && payload.id.length <= 120
+            ? payload.id
+            : `${Date.now()}`,
+        triggeredAt:
+          typeof payload.timestamp === 'string' && payload.timestamp.length <= 64
+            ? payload.timestamp
+            : new Date().toISOString(),
+        availableCount: rawCount,
+        message:
+          typeof rawCount === 'number'
+            ? `${rawCount} matching campsite${rawCount === 1 ? '' : 's'} opened`
+            : 'Availability change detected by Campflare',
+      });
+      webhookNotificationsByAlertId.set(alertId, list.slice(0, 20));
+      if (webhookNotificationsByAlertId.size > 100) {
+        const oldestKey = webhookNotificationsByAlertId.keys().next().value;
+        if (oldestKey) webhookNotificationsByAlertId.delete(oldestKey);
+      }
+    }
+    res.status(200).json({ received: true });
+  });
+
+  app.post('/api/availability/alerts', async (req, res) => {
+    const apiKey = getCampflareApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'Campflare API key is not configured.' });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      park?: SearchParkInput;
+      checkIn?: string;
+      nights?: number;
+      minRvLength?: number;
+      webhookOverrideUrl?: string;
+      emailNote?: string;
+    };
+
+    if (!isValidIsoDate(body.checkIn)) {
+      res.status(400).json({ error: 'Please select a valid check-in date (YYYY-MM-DD).' });
+      return;
+    }
+    const nights = Number(body.nights) || 2;
+    if (!Number.isInteger(nights) || nights < 1 || nights > 14) {
+      res.status(400).json({ error: 'Stay length must be between 1 and 14 nights.' });
+      return;
+    }
+    if (!body.park || typeof body.park.id !== 'number' || !Number.isFinite(body.park.id)) {
+      res.status(400).json({ error: 'Missing campground details.' });
+      return;
+    }
+    const sanitizedPark: SearchParkInput = {
+      id: body.park.id,
+      name: typeof body.park.name === 'string' ? body.park.name.slice(0, 120) : undefined,
+      state: typeof body.park.state === 'string' ? body.park.state.slice(0, 4) : undefined,
+      lat: typeof body.park.lat === 'number' && Number.isFinite(body.park.lat) ? body.park.lat : undefined,
+      lng: typeof body.park.lng === 'number' && Number.isFinite(body.park.lng) ? body.park.lng : undefined,
+      ridbFacilityId:
+        typeof body.park.ridbFacilityId === 'string' && FACILITY_ID_RE.test(body.park.ridbFacilityId)
+          ? body.park.ridbFacilityId
+          : undefined,
+      campflareSupported: Boolean(body.park.campflareSupported),
+      campflareFacilityId:
+        typeof body.park.campflareFacilityId === 'string' &&
+        /^[A-Za-z0-9_-]{1,96}$/.test(body.park.campflareFacilityId)
+          ? body.park.campflareFacilityId
+          : undefined,
+    };
+
+    const rawOverride = typeof body.webhookOverrideUrl === 'string' ? body.webhookOverrideUrl.trim() : '';
+    let validatedWebhookUrl: string | undefined;
+    if (rawOverride) {
+      const parsedUrl = isPublicHttpsWebhookUrl(rawOverride);
+      if (!parsedUrl) {
+        res.status(400).json({
+          error: 'Custom webhook URL must be a public https:// URL (no localhost or private network addresses).',
+        });
+        return;
+      }
+      validatedWebhookUrl = parsedUrl.toString();
+    }
+
+    const baseUrl = getCampflareBaseUrl();
+
+    try {
+      const resolved = await resolveCampflarePark(sanitizedPark, baseUrl, apiKey);
+      if (!resolved?.campgroundId) {
+        res.status(404).json({
+          error: 'Could not match this campground to a Campflare facility ID yet.',
+        });
+        return;
+      }
+
+      const parameters: Record<string, unknown> = {
+        date_ranges: [{ starting_date: body.checkIn, nights }],
+        status: ['available'],
+      };
+      if (typeof body.minRvLength === 'number' && body.minRvLength > 0 && body.minRvLength <= 80) {
+        parameters.min_rv_length = Math.round(body.minRvLength);
+      }
+
+      const metadata: Record<string, string> = {};
+      if (body.park.name) metadata.parkName = String(body.park.name).slice(0, 120);
+      if (body.emailNote && typeof body.emailNote === 'string') {
+        metadata.emailNote = body.emailNote.trim().slice(0, 120);
+      }
+
+      const requestBody: Record<string, unknown> = {
+        campground_ids: [resolved.campgroundId],
+        parameters,
+        ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
+        ...(validatedWebhookUrl ? { webhook_override_url: validatedWebhookUrl } : {}),
+      };
+
+      const createAlert = async (payload: Record<string, unknown>) =>
+        fetch(`${baseUrl}/alert/create`, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            Authorization: apiKey,
+          },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(10000),
+        });
+
+      let upstream = await createAlert(requestBody);
+
+      // If the Campflare account has no default webhook configured yet, retry using our public HTTPS webhook receiver if running behind an HTTPS proxy
+      if (upstream.status === 400 && !requestBody.webhook_override_url) {
+        const forwardedProto = String(req.headers['x-forwarded-proto'] || req.protocol || '')
+          .split(',')[0]
+          .trim()
+          .toLowerCase();
+        const host = String(req.headers['x-forwarded-host'] || req.get('host') || '').trim();
+        const appUrlEnv = process.env.APP_URL?.trim();
+        let fallbackWebhook = '';
+        if (appUrlEnv && /^https:\/\/[^\s]+$/i.test(appUrlEnv) && !/localhost|127\.0\.0\.1/i.test(appUrlEnv)) {
+          fallbackWebhook = `${appUrlEnv.replace(/\/$/, '')}/api/campflare/webhook`;
+        } else if (forwardedProto === 'https' && host && !/localhost|127\.0\.0\.1/i.test(host)) {
+          fallbackWebhook = `https://${host}/api/campflare/webhook`;
+        }
+        if (fallbackWebhook) {
+          upstream = await createAlert({
+            ...requestBody,
+            webhook_override_url: fallbackWebhook,
+          });
+        }
+      }
+
+      const text = await upstream.text();
+      let parsed: Record<string, any> = {};
+      try {
+        parsed = text ? (JSON.parse(text) as Record<string, any>) : {};
+      } catch {
+        parsed = {};
+      }
+
+      if (!upstream.ok) {
+        const upstreamMsg =
+          typeof parsed.message === 'string'
+            ? parsed.message
+            : typeof parsed.error === 'string'
+            ? parsed.error
+            : `Campflare returned HTTP ${upstream.status}.`;
+        res.status(upstream.status >= 400 && upstream.status < 500 ? 400 : 502).json({
+          error: upstreamMsg,
+          campgroundId: resolved.campgroundId,
+        });
+        return;
+      }
+
+      res.json({
+        id: parsed.id,
+        status: parsed.status || 'active',
+        campgroundId: resolved.campgroundId,
+        checkIn: body.checkIn,
+        nights,
+        minRvLength:
+          typeof body.minRvLength === 'number' && body.minRvLength > 0
+            ? Math.round(body.minRvLength)
+            : undefined,
+        createdAt: parsed.created_at || new Date().toISOString(),
+        notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to create Campflare alert.';
+      res.status(msg.startsWith('AUTH_ERROR') ? 502 : 500).json({ error: msg });
+    }
+  });
+
+  app.get('/api/availability/alerts/:id', async (req, res) => {
+    const apiKey = getCampflareApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'Campflare API key is not configured.' });
+      return;
+    }
+    const alertId = String(req.params.id || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(alertId)) {
+      res.status(400).json({ error: 'Invalid alert ID.' });
+      return;
+    }
+    const baseUrl = getCampflareBaseUrl();
+    try {
+      const upstream = await fetch(`${baseUrl}/alert/${encodeURIComponent(alertId)}`, {
+        headers: {
+          Accept: 'application/json',
+          Authorization: apiKey,
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!upstream.ok) {
+        res.status(upstream.status === 404 ? 404 : 502).json({
+          error: `Campflare returned HTTP ${upstream.status}.`,
+        });
+        return;
+      }
+      const data = (await upstream.json()) as Record<string, any>;
+      const apiNotifications = Array.isArray(data.notifications) ? data.notifications : [];
+      const webhookNotes = webhookNotificationsByAlertId.get(alertId) || [];
+      res.json({
+        id: data.id || alertId,
+        status: data.status || 'active',
+        notifications: apiNotifications.length > 0 ? apiNotifications : webhookNotes,
+      });
+    } catch {
+      res.status(502).json({ error: 'Unable to check alert status.' });
+    }
+  });
+
+  app.post('/api/availability/alerts/:id/cancel', async (req, res) => {
+    const apiKey = getCampflareApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'Campflare API key is not configured.' });
+      return;
+    }
+    const alertId = String(req.params.id || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(alertId)) {
+      res.status(400).json({ error: 'Invalid alert ID.' });
+      return;
+    }
+    const baseUrl = getCampflareBaseUrl();
+    try {
+      const upstream = await fetch(`${baseUrl}/alert/${encodeURIComponent(alertId)}/cancel`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          Authorization: apiKey,
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!upstream.ok) {
+        res.status(upstream.status === 404 ? 404 : 502).json({
+          error: `Campflare returned HTTP ${upstream.status}.`,
+        });
+        return;
+      }
+      const data = (await upstream.json()) as Record<string, any>;
+      res.json({
+        id: data.id || alertId,
+        status: data.status || 'cancelled',
+      });
+    } catch {
+      res.status(502).json({ error: 'Unable to cancel Campflare alert.' });
+    }
   });
 
   // --- Recreation.gov RIDB Discovery Proxy (server-side API key only) ---
@@ -342,7 +1491,7 @@ async function start() {
 
     const rawState = String(req.query.state || 'NC').toUpperCase();
     if (!ALLOWED_RIDB_STATES.has(rawState)) {
-      res.status(400).json({ error: 'state must be NC, VA, SC, TN, WV, or GA.' });
+      res.status(400).json({ error: 'state must be NC, VA, SC, TN, WV, GA, or MD.' });
       return;
     }
 
@@ -617,6 +1766,10 @@ async function start() {
         if (arr && !arr.some((cell) => cell === null)) {
           const valid = arr as [number, number][];
           cachedStationNormals.set(st.id, valid);
+          if (cachedStationNormals.size > 500) {
+            const oldest = cachedStationNormals.keys().next().value;
+            if (oldest !== undefined) cachedStationNormals.delete(oldest);
+          }
           res.json({
             stationId: st.id,
             stationLabel: `${formatNoaaStationName(st.name)}, ${st.state}`,

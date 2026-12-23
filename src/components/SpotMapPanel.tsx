@@ -18,6 +18,7 @@ import {
   LocateFixed,
   MapPin,
   Maximize2,
+  Signal,
   Square,
 } from 'lucide-react';
 import type { Park, UserParkMeta } from '../types/park';
@@ -26,6 +27,8 @@ import {
   formatDrive,
   formatHookupPlain,
   formatParkType,
+  formatPriceShort,
+  getCellSignalSummary,
   LEVEL_STYLE,
 } from '../utils/climate';
 import { getBookingInfo, type RankedTripMatch } from '../utils/booking';
@@ -76,6 +79,8 @@ function TripPinMarker({
   const [markerRef, marker] = useAdvancedMarkerRef();
   const palette = getTripPinPalette(match);
   const booking = getBookingInfo(park);
+  const cellInfo = getCellSignalSummary(park);
+  const priceText = formatPriceShort(park);
 
   const mapsUrl = loc.placeId
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
@@ -119,9 +124,25 @@ function TripPinMarker({
                 {palette.label} · {avgHigh}°/{avgLow}°
               </span>
               <span className="text-xs text-stone-600">
-                {formatHookupPlain(park)}
+                {formatHookupPlain(park)} · {priceText}
               </span>
             </div>
+            {cellInfo && (
+              <div
+                className={`mt-1 flex items-center gap-1 text-[11px] ${
+                  cellInfo.status === 'none'
+                    ? 'font-medium text-red-700'
+                    : cellInfo.status === 'weak'
+                    ? 'font-medium text-amber-700'
+                    : cellInfo.status === 'unknown'
+                    ? 'italic text-stone-500'
+                    : 'text-stone-600'
+                }`}
+              >
+                <Signal className="h-3 w-3 shrink-0" />
+                <span>{cellInfo.label}</span>
+              </div>
+            )}
             {matchedActivities.length > 0 && (
               <div className="mt-1.5 text-xs font-medium text-stone-700">
                 Has: {matchedActivities.map((a) => ACTIVITY_META[a].short).join(', ')}
@@ -144,7 +165,7 @@ function TripPinMarker({
                 rel="noopener noreferrer"
                 className="inline-flex h-8 items-center gap-1 rounded-md bg-[#214e34] px-2.5 text-xs font-semibold text-white hover:opacity-90"
               >
-                {booking.isSearchFallback ? 'Find booking' : 'Check dates'}
+                {booking.isSearchFallback ? 'Find booking' : 'Reserve'}
                 <ExternalLink className="h-3 w-3" />
               </a>
               <button
@@ -152,7 +173,7 @@ function TripPinMarker({
                 onClick={() => onInspectPark(park.id)}
                 className="inline-flex h-8 items-center rounded-md border border-stone-300 px-2.5 text-xs font-medium text-stone-700 hover:bg-stone-100 cursor-pointer"
               >
-                Weather chart
+                Details &amp; dates
               </button>
               <a
                 href={mapsUrl}

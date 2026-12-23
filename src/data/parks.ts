@@ -1,6 +1,8 @@
 import type { ActivityKey, Park } from '../types/park';
 import { FEDERAL_PARKS } from './federalParks';
 import { EXTRA_STATE_PARKS } from './stateParks';
+import { EXTRA_CAMPFLARE_PARKS } from './extraCampflareParks';
+import { PARK_ENRICHMENT } from './parkEnrichment';
 
 export const MONTHS = [
   'Jan',
@@ -46,7 +48,7 @@ export const ACTIVITY_META: Record<ActivityKey, { label: string; short: string }
   trout: { label: 'Trout fishing', short: 'Trout' },
 };
 
-export const PARKS: Park[] = [
+const RAW_PARKS: Park[] = [
   // NC Mountains — temps verified from NOAA/NC Parks Excel source
   {
     id: 1,
@@ -816,6 +818,20 @@ export const PARKS: Park[] = [
   },
   ...EXTRA_STATE_PARKS,
   ...FEDERAL_PARKS,
+  ...EXTRA_CAMPFLARE_PARKS,
 ];
+
+export const PARKS: Park[] = RAW_PARKS.map((p) => {
+  const extra = PARK_ENRICHMENT[p.id];
+  if (!extra) return p;
+  return {
+    ...p,
+    ...extra,
+    amenities:
+      extra.amenities || p.amenities
+        ? { ...p.amenities, ...extra.amenities }
+        : undefined,
+  };
+});
 
 export const DURHAM_HOME = PARKS.find((p) => p.isHome)!;

@@ -50,9 +50,15 @@ interface PlaceSearchCandidate {
   placeRef: google.maps.places.Place;
 }
 
-const VALID_STATES = new Set<StateCode>(['NC', 'VA', 'SC', 'TN', 'WV', 'GA']);
+const VALID_STATES = new Set<StateCode>(['NC', 'VA', 'SC', 'TN', 'WV', 'GA', 'MD']);
 const REGIONS: Region[] = ['Mountains', 'Foothills', 'Piedmont', 'Coastal Plain', 'Coast'];
 const ALL_ACTIVITIES = Object.keys(ACTIVITY_META) as ActivityKey[];
+
+function isSafeHttpUrl(raw?: string): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  return /^https?:\/\/[^\s]+$/i.test(trimmed) ? trimmed : null;
+}
 
 function haversineMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const toRad = (d: number) => (d * Math.PI) / 180;
@@ -68,6 +74,11 @@ function haversineMiles(lat1: number, lon1: number, lat2: number, lon2: number):
 function inferRegionFromCoords(state: StateCode, lng: number): Region {
   if (state === 'TN' || state === 'WV') return 'Mountains';
   if (state === 'GA') return lng <= -83.1 ? 'Mountains' : 'Foothills';
+  if (state === 'MD') {
+    if (lng <= -78.0) return 'Mountains';
+    if (lng <= -76.7) return 'Piedmont';
+    return 'Coast';
+  }
   if (state === 'NC') {
     if (lng <= -81.5) return 'Mountains';
     if (lng <= -80.1) return 'Foothills';
@@ -482,6 +493,7 @@ function GooglePlacesWorkspace({
               <option value="TN">TN</option>
               <option value="WV">WV</option>
               <option value="GA">GA</option>
+              <option value="MD">MD</option>
             </select>
           </div>
           <div>
@@ -545,9 +557,9 @@ function GooglePlacesWorkspace({
               onChange={(e) => setDraftHookup(e.target.value as HookupType)}
               className="mt-1 h-9 w-full rounded-lg border border-line bg-canvas px-2 text-xs text-ink"
             >
-              <option value="full">Full (W/E/S)</option>
-              <option value="elec">W/E</option>
-              <option value="lim">Limited E</option>
+              <option value="lim">No hookup</option>
+              <option value="elec">Electric + water</option>
+              <option value="full">Full hookup</option>
             </select>
           </div>
           <div>
@@ -750,21 +762,23 @@ function GooglePlacesWorkspace({
                     )}
                     {cand.attributions.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-faint">
-                        {cand.attributions.map((attr, idx) =>
-                          attr.providerURI ? (
-                            <a
-                              key={idx}
-                              href={attr.providerURI}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="underline"
-                            >
-                              {attr.provider || 'Map data'}
-                            </a>
-                          ) : attr.provider ? (
-                            <span key={idx}>{attr.provider}</span>
-                          ) : null
-                        )}
+                        {cand.attributions.map((attr, idx) => {
+                          const safeUri = isSafeHttpUrl(attr.providerURI);
+                          if (safeUri) {
+                            return (
+                              <a
+                                key={idx}
+                                href={safeUri}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="underline"
+                              >
+                                {attr.provider || 'Map data'}
+                              </a>
+                            );
+                          }
+                          return attr.provider ? <span key={idx}>{attr.provider}</span> : null;
+                        })}
                       </div>
                     )}
                   </div>

@@ -222,6 +222,7 @@ export function AddParkModal({ existingParks, onClose, onAdd }: AddParkModalProp
                 <option value="TN">TN</option>
                 <option value="WV">WV</option>
                 <option value="GA">GA</option>
+                <option value="MD">MD</option>
               </select>
             </div>
             <div>
@@ -285,9 +286,9 @@ export function AddParkModal({ existingParks, onClose, onAdd }: AddParkModalProp
                 onChange={(e) => setHookup(e.target.value as HookupType)}
                 className="mt-1 h-10 w-full rounded-lg border border-line bg-canvas px-2 text-sm text-ink"
               >
-                <option value="full">Full (W/E/S)</option>
-                <option value="elec">W/E</option>
-                <option value="lim">Limited E</option>
+                <option value="lim">No hookup</option>
+                <option value="elec">Electric + water</option>
+                <option value="full">Full hookup</option>
               </select>
             </div>
             <div>

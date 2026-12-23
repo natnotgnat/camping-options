@@ -7,6 +7,8 @@ import {
   formatDrive,
   formatHookup,
   formatParkType,
+  formatPriceShort,
+  getCellSignalSummary,
   isClosedAlert,
   isParkOpen,
   LEVEL_STYLE,
@@ -197,15 +199,35 @@ export function MonthFinderView({
                             </span>
                           </div>
                           <span className="font-mono text-xs tabular-nums text-muted">
-                            {formatDrive(park.drive)} · {formatHookup(park)} · {park.price}
+                            {formatDrive(park.drive)} · {formatHookup(park)} · {formatPriceShort(park) || park.price}
                           </span>
                         </div>
 
-                        {park.acts.length > 0 && (
-                          <p className="mt-2 truncate text-[11px] text-faint">
-                            {park.acts.map((a) => ACTIVITY_META[a].short).join(' · ')}
-                          </p>
-                        )}
+                        {(() => {
+                          const cell = getCellSignalSummary(park);
+                          if (!cell && park.acts.length === 0) return null;
+                          return (
+                            <p className="mt-2 text-[11px] leading-relaxed text-faint">
+                              {cell && (
+                                <span
+                                  className={
+                                    cell.status === 'none'
+                                      ? 'font-medium text-red-700 dark:text-red-400'
+                                      : cell.status === 'weak'
+                                      ? 'font-medium text-amber-700 dark:text-amber-400'
+                                      : cell.status === 'unknown'
+                                      ? 'italic text-faint'
+                                      : 'text-muted'
+                                  }
+                                >
+                                  {cell.label}
+                                </span>
+                              )}
+                              {cell && park.acts.length > 0 && ' · '}
+                              {park.acts.map((a) => ACTIVITY_META[a].short).join(' · ')}
+                            </p>
+                          );
+                        })()}
                       </div>
                     );
                   })}

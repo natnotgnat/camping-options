@@ -1,14 +1,17 @@
-import { Check, Download, Star, Trash2 } from 'lucide-react';
+import { CalendarSearch, Check, Download, Star, Trash2 } from 'lucide-react';
 import type { Park, UserParkMeta } from '../types/park';
 import {
   countGoodMonths,
   countOpenMonths,
   exportParksCsv,
+  formatAmenityLabels,
   formatDrive,
   formatHookup,
   formatParkType,
+  formatPriceShort,
   formatSeason,
   getBestMonthsSummary,
+  getCellSignalSummary,
 } from '../utils/climate';
 
 interface SavedViewProps {
@@ -121,8 +124,34 @@ export function SavedView({
                     {park.state} · {park.region} · {formatParkType(park)} ·{' '}
                     <span className="font-mono tabular-nums">{formatDrive(park.drive)}</span> ·{' '}
                     {formatHookup(park)} · {formatSeason(park)} ·{' '}
-                    <span className="font-mono tabular-nums">{park.price}</span>
+                    <span className="font-mono tabular-nums">{formatPriceShort(park) || park.price}</span>
                   </p>
+                  {(() => {
+                    const cell = getCellSignalSummary(park);
+                    const amens = formatAmenityLabels(park).slice(0, 4);
+                    if (!cell && amens.length === 0) return null;
+                    return (
+                      <p className="mt-0.5 text-xs text-faint">
+                        {cell && (
+                          <span
+                            className={
+                              cell.status === 'none'
+                                ? 'font-medium text-red-700 dark:text-red-400'
+                                : cell.status === 'weak'
+                                ? 'font-medium text-amber-700 dark:text-amber-400'
+                                : cell.status === 'unknown'
+                                ? 'italic text-faint'
+                                : 'text-muted'
+                            }
+                          >
+                            {cell.label}
+                          </span>
+                        )}
+                        {cell && amens.length > 0 && ' · '}
+                        {amens.length > 0 && amens.join(' · ')}
+                      </p>
+                    );
+                  })()}
                   <p className="mt-1 text-xs text-faint">
                     <span className="font-mono font-semibold text-ink tabular-nums">
                       {countGoodMonths(park, maxH, minL)}/{countOpenMonths(park)}
@@ -136,7 +165,15 @@ export function SavedView({
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onInspectPark(park.id)}
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-line bg-canvas px-2.5 text-xs font-medium text-ink hover:bg-subtle cursor-pointer"
+                  >
+                    <CalendarSearch className="h-3.5 w-3.5" />
+                    Check dates
+                  </button>
                   <button
                     type="button"
                     onClick={() => onToggleFavorite(park.id)}

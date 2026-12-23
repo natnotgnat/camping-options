@@ -1,4 +1,4 @@
-export type StateCode = 'NC' | 'VA' | 'SC' | 'TN' | 'WV' | 'GA';
+export type StateCode = 'NC' | 'VA' | 'SC' | 'TN' | 'WV' | 'GA' | 'MD';
 
 export type Region =
   | 'Mountains'
@@ -39,6 +39,27 @@ export interface MonthlyTemp {
   low: number;
 }
 
+export type CellCarrierKey = keyof ParkCellService;
+
+export interface ParkCellService {
+  verizon?: number;
+  att?: number;
+  tmobile?: number;
+}
+
+export type AmenityKey = keyof ParkAmenities;
+
+export interface ParkAmenities {
+  dumpStation?: boolean;
+  showers?: boolean;
+  flushToilets?: boolean;
+  water?: boolean;
+  petsAllowed?: boolean;
+  pullThrough?: boolean;
+  bigRigFriendly?: boolean;
+  wifi?: boolean;
+}
+
 export interface Park {
   id: number;
   name: string;
@@ -60,6 +81,10 @@ export interface Park {
   bookingUrl?: string;
   lat?: number;
   lng?: number;
+  cell?: ParkCellService;
+  amenities?: ParkAmenities;
+  agency?: string;
+  priceRange?: [number, number];
 }
 
 export interface UserParkMeta {
@@ -102,6 +127,9 @@ export interface TripQuery {
   maxDrive: number;
   activeRigId: string;
   hideClosed: boolean;
+  jellystoneOnly?: boolean;
+  amenities?: AmenityKey[];
+  requiredCarriers?: CellCarrierKey[];
 }
 
 export type BookingSystem =
@@ -111,6 +139,7 @@ export type BookingSystem =
   | 'tn_sp'
   | 'wv_sp'
   | 'ga_sp'
+  | 'md_sp'
   | 'nps'
   | 'private'
   | 'jellystone';
@@ -123,6 +152,21 @@ export interface BookingInfo {
   isSearchFallback: boolean;
 }
 
+export interface OpenSiteDetail {
+  id: string;
+  name: string;
+  loop?: string;
+  kind?: string;
+  maxRvLength?: number | null;
+  electricHookups?: boolean | null;
+  waterHookups?: boolean | null;
+  sewerHookups?: boolean | null;
+  pullThrough?: boolean | null;
+  price?: number | null;
+  reservationUrl?: string;
+  matchesRig?: boolean;
+}
+
 export interface ParkAvailabilityResult {
   parkId: number;
   status:
@@ -133,7 +177,9 @@ export interface ParkAvailabilityResult {
     | 'unconfigured'
     | 'error';
   openSites?: number;
+  totalOpenSites?: number;
   note?: string;
+  openSiteDetails?: OpenSiteDetail[];
 }
 
 export interface AvailabilityApiStatus {
@@ -178,3 +224,51 @@ export interface ClimateNormalsResult {
   estDriveHours: number;
   temps: [number, number][];
 }
+
+export interface ParkNotice {
+  id: string;
+  title: string;
+  description: string;
+  kind: string;
+  severity: string;
+  start?: string;
+  end?: string;
+  sourceName?: string;
+  sourceUrl?: string;
+}
+
+export interface ParkLiveDetails {
+  campgroundId: string;
+  status: 'open' | 'closed';
+  statusDescription?: string;
+  checkInTime?: string;
+  checkOutTime?: string;
+  reservationUrl?: string;
+  agencyName?: string;
+  phone?: string;
+  priceRange?: [number, number];
+  cellService?: ParkCellService;
+  notices: ParkNotice[];
+}
+
+export interface ParkAlertNotification {
+  id?: string;
+  triggeredAt?: string;
+  availableCount?: number;
+  message?: string;
+}
+
+export interface SavedCampflareAlert {
+  id: string;
+  parkId: number;
+  parkName: string;
+  campgroundId: string;
+  checkIn: string;
+  nights: number;
+  minRvLength?: number;
+  status: string;
+  createdAt: string;
+  emailNote?: string;
+  notifications?: ParkAlertNotification[];
+}
+

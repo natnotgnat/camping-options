@@ -1,12 +1,31 @@
 import type {
   ActivityKey,
+  AmenityKey,
   BookingInfo,
+  CellCarrierKey,
   ComfortLevel,
   Park,
   RigProfile,
   TripQuery,
 } from '../types/park';
 import { FULL_MONTHS, MONTHS } from '../data/parks';
+
+export const AMENITY_OPTIONS: Array<{ key: AmenityKey; label: string; short: string }> = [
+  { key: 'dumpStation', label: 'Dump station', short: 'Dump' },
+  { key: 'showers', label: 'Showers', short: 'Showers' },
+  { key: 'flushToilets', label: 'Flush toilets', short: 'Flush toilets' },
+  { key: 'water', label: 'Potable water', short: 'Water' },
+  { key: 'petsAllowed', label: 'Pets allowed', short: 'Pets' },
+  { key: 'pullThrough', label: 'Pull-through', short: 'Pull-through' },
+  { key: 'bigRigFriendly', label: 'Big-rig friendly', short: 'Big-rig' },
+  { key: 'wifi', label: 'Wi-Fi', short: 'Wi-Fi' },
+];
+
+export const CELL_CARRIER_OPTIONS: Array<{ key: CellCarrierKey; label: string }> = [
+  { key: 'verizon', label: 'Verizon' },
+  { key: 'att', label: 'AT&T' },
+  { key: 'tmobile', label: 'T-Mobile' },
+];
 import {
   classifyTemp,
   comfortMargin,
@@ -24,43 +43,53 @@ export const DEFAULT_RIG_PRESETS: RigProfile[] = [
   },
   {
     id: 'compact-we',
-    name: 'Compact ≤ 30 ft · W/E',
+    name: 'Compact ≤ 30 ft · Electric + water',
     maxLengthFt: 30,
     hookupPref: 'ok',
     priceLimit: '',
   },
   {
     id: 'mid-we',
-    name: 'Midsize ≤ 35 ft · W/E',
+    name: 'Midsize ≤ 35 ft · Electric + water',
     maxLengthFt: 35,
     hookupPref: 'ok',
     priceLimit: '',
   },
   {
     id: 'full-hookup',
-    name: 'Full hookup (W/E/S)',
+    name: 'Full hookup',
     maxLengthFt: 40,
     hookupPref: 'full',
     priceLimit: '',
   },
 ];
 
+export function normalizeBookingUrl(rawUrl?: string | null): string | null {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!/^https?:\/\/[^\s]+$/i.test(trimmed)) return null;
+  // Virginia State Parks legacy hash-bang links (e.g. /Web/#!park/24) can render blank;
+  // normalize to the official entry portal linked by dcr.virginia.gov.
+  if (/^https?:\/\/(www\.)?reservevaparks\.com\/web\/#!park\//i.test(trimmed)) {
+    return 'https://reservevaparks.com/web/';
+  }
+  return trimmed;
+}
+
 export function getBookingInfo(park: Park): BookingInfo {
-  const safeHttpsUrl =
-    typeof park.bookingUrl === 'string' && /^https:\/\/[^\s]+$/i.test(park.bookingUrl.trim())
-      ? park.bookingUrl.trim()
-      : null;
+  const safeBookingUrl = normalizeBookingUrl(park.bookingUrl);
 
   const safeDirectRecGov =
-    safeHttpsUrl && safeHttpsUrl.startsWith('https://www.recreation.gov/')
-      ? safeHttpsUrl
+    safeBookingUrl && safeBookingUrl.startsWith('https://www.recreation.gov/')
+      ? safeBookingUrl
       : null;
 
   if (park.type === 'nps' || safeDirectRecGov) {
+    const url = safeDirectRecGov || safeBookingUrl || 'https://www.recreation.gov/';
     return {
       system: 'nps',
-      label: 'Recreation.gov',
-      url: safeDirectRecGov || 'https://www.recreation.gov/',
+      label: safeDirectRecGov || !safeBookingUrl ? 'Recreation.gov' : 'Park site',
+      url,
       campflareSupported: true,
       isSearchFallback: false,
     };
@@ -68,34 +97,34 @@ export function getBookingInfo(park: Park): BookingInfo {
   if (park.type === 'jellystone') {
     return {
       system: 'jellystone',
-      label: safeHttpsUrl ? 'Park site' : 'Search site',
+      label: safeBookingUrl ? 'Park site' : 'Search site',
       url:
-        safeHttpsUrl ||
+        safeBookingUrl ||
         `https://www.google.com/search?q=${encodeURIComponent(
           `${park.name} ${park.state} RV reservations`
         )}`,
-      campflareSupported: false,
-      isSearchFallback: !safeHttpsUrl,
+      campflareSupported: Boolean(park.campflareFacilityId),
+      isSearchFallback: !safeBookingUrl,
     };
   }
   if (park.type === 'private') {
     return {
       system: 'private',
-      label: safeHttpsUrl ? 'Park site' : 'Search site',
+      label: safeBookingUrl ? 'Park site' : 'Search site',
       url:
-        safeHttpsUrl ||
+        safeBookingUrl ||
         `https://www.google.com/search?q=${encodeURIComponent(
           `${park.name} ${park.state} campground reservations`
         )}`,
-      campflareSupported: false,
-      isSearchFallback: !safeHttpsUrl,
+      campflareSupported: Boolean(park.campflareFacilityId),
+      isSearchFallback: !safeBookingUrl,
     };
   }
   if (park.state === 'VA') {
     return {
       system: 'va_sp',
       label: 'ReserveVA Parks',
-      url: safeHttpsUrl || 'https://reservevaparks.com/web/',
+      url: safeBookingUrl || 'https://reservevaparks.com/web/',
       campflareSupported: true,
       isSearchFallback: false,
     };
@@ -104,7 +133,7 @@ export function getBookingInfo(park: Park): BookingInfo {
     return {
       system: 'sc_sp',
       label: 'Reserve SC Parks',
-      url: safeHttpsUrl || 'https://reserve.southcarolinaparks.com/',
+      url: safeBookingUrl || 'https://reserve.southcarolinaparks.com/',
       campflareSupported: true,
       isSearchFallback: false,
     };
@@ -113,7 +142,7 @@ export function getBookingInfo(park: Park): BookingInfo {
     return {
       system: 'tn_sp',
       label: 'TN State Parks',
-      url: safeHttpsUrl || 'https://reserve.tnstateparks.com/',
+      url: safeBookingUrl || 'https://reserve.tnstateparks.com/',
       campflareSupported: true,
       isSearchFallback: false,
     };
@@ -122,8 +151,8 @@ export function getBookingInfo(park: Park): BookingInfo {
     return {
       system: 'wv_sp',
       label: 'WV State Parks',
-      url: safeHttpsUrl || 'https://wvstateparks.com/',
-      campflareSupported: false,
+      url: safeBookingUrl || 'https://wvstateparks.com/',
+      campflareSupported: true,
       isSearchFallback: false,
     };
   }
@@ -131,7 +160,16 @@ export function getBookingInfo(park: Park): BookingInfo {
     return {
       system: 'ga_sp',
       label: 'GA ReserveAmerica',
-      url: safeHttpsUrl || 'https://gastateparks.reserveamerica.com/',
+      url: safeBookingUrl || 'https://gastateparks.reserveamerica.com/',
+      campflareSupported: true,
+      isSearchFallback: false,
+    };
+  }
+  if (park.state === 'MD') {
+    return {
+      system: 'md_sp',
+      label: 'MD State Parks',
+      url: safeBookingUrl || 'https://parkreservations.maryland.gov/',
       campflareSupported: true,
       isSearchFallback: false,
     };
@@ -139,7 +177,7 @@ export function getBookingInfo(park: Park): BookingInfo {
   return {
     system: 'nc_sp',
     label: 'NC ReserveAmerica',
-    url: safeHttpsUrl || 'https://northcarolinastateparks.reserveamerica.com/',
+    url: safeBookingUrl || 'https://northcarolinastateparks.reserveamerica.com/',
     campflareSupported: true,
     isSearchFallback: false,
   };
@@ -218,6 +256,13 @@ export interface RankedTripMatch {
   margin: number;
   matchedActivities: ActivityKey[];
   missingActivities: ActivityKey[];
+  matchedAmenities: AmenityKey[];
+  missingAmenities: AmenityKey[];
+  unknownAmenities: AmenityKey[];
+  matchedCarriers: CellCarrierKey[];
+  weakCarriers: CellCarrierKey[];
+  missingCarriers: CellCarrierKey[];
+  unknownCarriers: CellCarrierKey[];
   withinDrive: boolean;
   monthsLabel: string;
 }
@@ -235,6 +280,7 @@ export function rankParksForTrip(
   return parks
     .filter((p) => !p.isHome)
     .filter((p) => !(query.hideClosed && isClosedAlert(p)))
+    .filter((p) => !query.jellystoneOnly || p.type === 'jellystone')
     .filter((p) => p.drive <= query.maxDrive)
     .map((park) => {
       const openAllNights = tripMonths.every((mi) => isParkOpen(park, mi));
@@ -251,13 +297,42 @@ export function rankParksForTrip(
       const matchedActivities = query.activities.filter((a) => park.acts.includes(a));
       const missingActivities = query.activities.filter((a) => !park.acts.includes(a));
 
+      const selectedAmenities = query.amenities || [];
+      const matchedAmenities: AmenityKey[] = [];
+      const missingAmenities: AmenityKey[] = [];
+      const unknownAmenities: AmenityKey[] = [];
+      for (const key of selectedAmenities) {
+        const val = park.amenities?.[key];
+        if (val === true) matchedAmenities.push(key);
+        else if (val === false) missingAmenities.push(key);
+        else unknownAmenities.push(key);
+      }
+
+      const selectedCarriers = query.requiredCarriers || [];
+      const matchedCarriers: CellCarrierKey[] = [];
+      const weakCarriers: CellCarrierKey[] = [];
+      const missingCarriers: CellCarrierKey[] = [];
+      const unknownCarriers: CellCarrierKey[] = [];
+      for (const key of selectedCarriers) {
+        const score = park.cell?.[key];
+        if (typeof score !== 'number' || !Number.isFinite(score)) {
+          unknownCarriers.push(key);
+        } else if (score >= 0.35) {
+          matchedCarriers.push(key);
+        } else if (score > 0) {
+          weakCarriers.push(key);
+        } else {
+          missingCarriers.push(key);
+        }
+      }
+
       let rigIssue: string | null = null;
       if (rig.maxLengthFt > 0 && park.rvmax > 0 && park.rvmax < rig.maxLengthFt) {
         rigIssue = `Max ${park.rvmax} ft (under ${rig.maxLengthFt} ft)`;
       } else if (rig.hookupPref === 'full' && park.hookup !== 'full') {
-        rigIssue = park.hookup === 'lim' ? 'Limited electric only' : 'W/E only (no sewer)';
+        rigIssue = park.hookup === 'lim' ? 'Limited / no hookup' : 'Electric + water only (no sewer)';
       } else if (rig.hookupPref === 'ok' && park.hookup === 'lim') {
-        rigIssue = 'Only 2 electric sites';
+        rigIssue = 'Limited / no hookup';
       } else if (rig.priceLimit) {
         const tiers = ['$', '$$', '$$$'];
         if (tiers.indexOf(park.price) > tiers.indexOf(rig.priceLimit)) {
@@ -268,12 +343,23 @@ export function rankParksForTrip(
       const rigFits = rigIssue === null;
       const allActsMatch =
         query.activities.length === 0 || missingActivities.length === 0;
+      const noConfirmedMissingAmenity =
+        missingAmenities.length === 0 && missingCarriers.length === 0;
       const goodClimate = comfort === 'ideal' || comfort === 'marginal';
 
+      // Never exclude parks missing amenity/cell data: keep them visible and
+      // flagged on the card. Only confirmed false/zero values move a park to
+      // the 'outside' bucket (still visible, never hidden).
       let bucket: RankedTripMatch['bucket'];
-      if (closedAlert || !openAllNights || !rigFits || !goodClimate) {
+      if (closedAlert || !openAllNights || !rigFits || !goodClimate || !noConfirmedMissingAmenity) {
         bucket = 'outside';
-      } else if (comfort === 'ideal' && allActsMatch) {
+      } else if (
+        comfort === 'ideal' &&
+        allActsMatch &&
+        unknownAmenities.length === 0 &&
+        unknownCarriers.length === 0 &&
+        weakCarriers.length === 0
+      ) {
         bucket = 'best';
       } else {
         bucket = 'good';
@@ -292,6 +378,13 @@ export function rankParksForTrip(
         margin,
         matchedActivities,
         missingActivities,
+        matchedAmenities,
+        missingAmenities,
+        unknownAmenities,
+        matchedCarriers,
+        weakCarriers,
+        missingCarriers,
+        unknownCarriers,
         withinDrive: true,
         monthsLabel,
       };
@@ -304,9 +397,17 @@ export function rankParksForTrip(
       // Within bucket: open > closed alert
       if (a.openAllNights !== b.openAllNights) return a.openAllNights ? -1 : 1;
       if (a.closedAlert !== b.closedAlert) return a.closedAlert ? 1 : -1;
-      // More matched activities first
-      if (b.matchedActivities.length !== a.matchedActivities.length) {
-        return b.matchedActivities.length - a.matchedActivities.length;
+      // More confirmed matched activities, amenities & carriers first
+      const aConfirmed = a.matchedActivities.length + a.matchedAmenities.length + a.matchedCarriers.length;
+      const bConfirmed = b.matchedActivities.length + b.matchedAmenities.length + b.matchedCarriers.length;
+      if (bConfirmed !== aConfirmed) {
+        return bConfirmed - aConfirmed;
+      }
+      // Fewer unverified/missing amenities & carriers first
+      const aUnknown = a.unknownAmenities.length + a.unknownCarriers.length;
+      const bUnknown = b.unknownAmenities.length + b.unknownCarriers.length;
+      if (aUnknown !== bUnknown) {
+        return aUnknown - bUnknown;
       }
       // Better comfort tier first
       if (COMFORT_RANK[a.comfort] !== COMFORT_RANK[b.comfort]) {

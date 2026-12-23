@@ -30,7 +30,9 @@ import {
   formatDrive,
   formatHookup,
   formatParkType,
+  formatPriceShort,
   formatSeason,
+  getCellSignalSummary,
   isClosedAlert,
   isParkOpen,
   LEVEL_STYLE,
@@ -173,10 +175,29 @@ function ParkMarker({
             </div>
             {!park.isHome && (
               <div className="mt-1 text-xs text-slate-700 tabular-nums">
-                {formatDrive(park.drive)} · {formatHookup(park)} · {park.price} ·{' '}
+                {formatDrive(park.drive)} · {formatHookup(park)} · {formatPriceShort(park) || park.price} ·{' '}
                 {formatSeason(park)}
               </div>
             )}
+            {!park.isHome && (() => {
+              const cell = getCellSignalSummary(park);
+              if (!cell) return null;
+              return (
+                <div
+                  className={`mt-0.5 text-[11px] ${
+                    cell.status === 'none'
+                      ? 'font-medium text-red-700'
+                      : cell.status === 'weak'
+                      ? 'font-medium text-amber-700'
+                      : cell.status === 'unknown'
+                      ? 'italic text-slate-500'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  Cell: {cell.shortLabel}
+                </div>
+              );
+            })()}
             <div className="mt-1.5 flex items-center gap-2 text-xs">
               <span
                 className="rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums"
@@ -206,7 +227,7 @@ function ParkMarker({
                 onClick={() => onInspect(park.id)}
                 className="rounded bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-slate-800 cursor-pointer"
               >
-                View chart
+                Details &amp; dates
               </button>
               <a
                 href={mapsUrl}
