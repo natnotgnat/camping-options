@@ -285,7 +285,11 @@ function SpotMapWorkspace({
   // Pan/lookup when a card is selected externally
   const lastHandledRef = useRef<number | null>(null);
   useEffect(() => {
-    if (activeParkId === null || !map) return;
+    if (activeParkId === null) {
+      lastHandledRef.current = null;
+      return;
+    }
+    if (!map) return;
     if (lastHandledRef.current === activeParkId) return;
     const match = matches.find((m) => m.park.id === activeParkId);
     if (!match) return;
@@ -361,9 +365,14 @@ function SpotMapWorkspace({
   const matchSignature = matches.map((m) => m.park.id).join(',');
   const prevSigRef = useRef<string>('');
   useEffect(() => {
-    if (!map || !matchSignature || prevSigRef.current === matchSignature) return;
-    prevSigRef.current = matchSignature;
+    if (!map) return;
+    if (!matchSignature) {
+      prevSigRef.current = '';
+      return;
+    }
+    if (prevSigRef.current === matchSignature) return;
     if (pinnedMatches.length > 0 && activeParkId === null) {
+      prevSigRef.current = matchSignature;
       fitPins();
     }
   }, [map, matchSignature, pinnedMatches.length, activeParkId, fitPins]);

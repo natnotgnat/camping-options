@@ -197,7 +197,7 @@ export function ParkDetailPanel({
     setCheckingAvail(false);
     setShowOtherSites(false);
     setAvailError('');
-  }, [park.id, defaultCheckIn, defaultNights]);
+  }, [park.id, defaultCheckIn, defaultNights, defaultMinRvLength, defaultHookupPref]);
 
   useEffect(() => {
     if (park.isHome || !park.campflareFacilityId) {
@@ -307,8 +307,9 @@ export function ParkDetailPanel({
 
   return (
     <section
+      id="park-detail-panel"
       aria-label={`Details for ${park.name}`}
-      className="rounded-xl border border-line bg-surface p-5 md:p-6"
+      className="scroll-mt-24 rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(17,24,39,0.04)] dark:shadow-none md:p-6"
     >
       <div className="flex flex-col gap-4 border-b border-line-soft pb-4 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0 flex-1">
@@ -448,7 +449,7 @@ export function ParkDetailPanel({
 
       {/* Inline live availability check & Campflare alert */}
       {!park.isHome && booking.campflareSupported && (
-        <div className="mt-4 space-y-2 rounded-lg border border-line bg-canvas/70 px-3.5 py-2.5">
+        <div className="space-y-2.5 border-b border-line-soft py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-ink">Check availability:</span>
@@ -791,8 +792,8 @@ export function ParkDetailPanel({
                     key={label}
                     className={`rounded-lg border px-2.5 py-2 ${
                       signal
-                        ? 'border-line-soft bg-canvas/70'
-                        : 'border-dashed border-line-soft bg-canvas/40'
+                        ? 'border-line-soft bg-surface'
+                        : 'border-dashed border-line-soft bg-transparent'
                     }`}
                   >
                     <div className="text-[11px] text-muted">{label}</div>

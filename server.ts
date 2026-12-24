@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -112,7 +113,7 @@ function extractActivityKeys(text: string): string[] {
   if (/\bswim|\bbeach\b/.test(lower)) found.add('swim');
   if (/\bfish|\bangl/.test(lower)) found.add('fish');
   if (/\bkayak|\bcanoe|\bpaddl/.test(lower)) found.add('kayak');
-  if (/\bboat|\bramp\b|\blunch\b|\bmarina\b/.test(lower)) found.add('boat');
+  if (/\bboat|\bramp\b|\blaunch\b|\bmarina\b/.test(lower)) found.add('boat');
   if (/\bbik|\bcycl/.test(lower)) found.add('bike');
   if (/\bocean|\bcoast|\bdune|\bbeach\b/.test(lower)) found.add('beach');
   if (/\bbird|\bwildlif/.test(lower)) found.add('bird');
@@ -222,7 +223,12 @@ function getCampflareApiKey(): string | null {
     if (trimmed) return trimmed;
   }
   for (const [k, v] of Object.entries(process.env)) {
-    if (/camp[-_]?flare/i.test(k) && !/url|host|base/i.test(k) && typeof v === 'string' && v.trim()) {
+    if (
+      /camp[-_]?flare/i.test(k) &&
+      !/url|host|base|webhook|secret|email|user|org|id|enabled|debug/i.test(k) &&
+      typeof v === 'string' &&
+      v.trim()
+    ) {
       return v.trim();
     }
   }
@@ -251,14 +257,21 @@ function isValidIsoDate(value: unknown): value is string {
 }
 
 function normalizeReservationUrl(rawUrl: unknown): string | undefined {
-  if (typeof rawUrl !== 'string' || !/^https:\/\//i.test(rawUrl)) return undefined;
-  if (/^https?:\/\/(www\.)?reservevaparks\.com\/web\/#!park\//i.test(rawUrl)) {
-    return 'https://reservevaparks.com/web/';
+  if (typeof rawUrl !== 'string') return undefined;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /\s/.test(trimmed)) return undefined;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return undefined;
   }
-  return rawUrl;
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return undefined;
+  return parsed.toString();
 }
 
 function isPublicHttpsWebhookUrl(raw: string): URL | null {
+  if (!raw || /\s/.test(raw)) return null;
   let parsed: URL;
   try {
     parsed = new URL(raw);
@@ -267,18 +280,26 @@ function isPublicHttpsWebhookUrl(raw: string): URL | null {
   }
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
   const host = parsed.hostname.toLowerCase();
+  const bare = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
   if (
-    !host ||
-    host === 'localhost' ||
-    host.endsWith('.local') ||
-    host === '::1' ||
-    host === '[::1]' ||
-    host === '0.0.0.0' ||
-    /^127\./.test(host) ||
-    /^10\./.test(host) ||
-    /^192\.168\./.test(host) ||
-    /^169\.254\./.test(host) ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    !bare ||
+    bare === 'localhost' ||
+    bare.endsWith('.local') ||
+    bare === '::' ||
+    bare === '::1' ||
+    bare.startsWith('::ffff:') ||
+    bare.includes(':ffff:') ||
+    /^f[cd][0-9a-f]{0,2}:/i.test(bare) ||
+    /^fe[89ab][0-9a-f]{0,1}:/i.test(bare) ||
+    bare === '0.0.0.0' ||
+    bare === '255.255.255.255' ||
+    /^0\./.test(bare) ||
+    /^127\./.test(bare) ||
+    /^10\./.test(bare) ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(bare) ||
+    /^192\.168\./.test(bare) ||
+    /^169\.254\./.test(bare) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(bare)
   ) {
     return null;
   }
@@ -602,7 +623,7 @@ async function getCampflareCampsites(
             ? Math.round(r.min_price)
             : null;
         const urlCandidate = [r.reservation_url, r.booking_url, r.url].find(
-          (u): u is string => typeof u === 'string' && /^https:\/\//i.test(u)
+          (u): u is string => Boolean(normalizeReservationUrl(u))
         );
         const normalizedUrl = normalizeReservationUrl(urlCandidate);
         const isNonRvStructure =
@@ -1110,7 +1131,7 @@ async function start() {
         const unknownNights = statusCounts['unknown'] || 0;
         const closedNights = statusCounts['closed'] || 0;
 
-        if (notReleasedNights > 0 || daysAhead >= 170) {
+        if (notReleasedNights > 0) {
           results[p.id] = {
             parkId: p.id,
             status: 'not_booking_yet',
@@ -1126,7 +1147,7 @@ async function start() {
             totalOpenSites: 0,
             note: 'Booked full — no openings found for these dates.',
           };
-        } else if (closedNights > 0 || resolved.status === 'closed' || p.inSeason === false) {
+        } else if (resolved.status === 'closed' || (p.inSeason === false && daysAhead < 170)) {
           results[p.id] = {
             parkId: p.id,
             status: 'closed',
@@ -1134,6 +1155,24 @@ async function start() {
             totalOpenSites: 0,
             note: 'Campground closed for these dates.',
           };
+        } else if (closedNights > 0 && unknownNights === 0) {
+          if (daysAhead >= 170) {
+            results[p.id] = {
+              parkId: p.id,
+              status: 'not_booking_yet',
+              openSites: 0,
+              totalOpenSites: 0,
+              note: 'Not booking yet — reservations not open yet for these dates.',
+            };
+          } else {
+            results[p.id] = {
+              parkId: p.id,
+              status: 'closed',
+              openSites: 0,
+              totalOpenSites: 0,
+              note: 'Campground closed for these dates.',
+            };
+          }
         } else {
           results[p.id] = {
             parkId: p.id,
@@ -1224,10 +1263,7 @@ async function start() {
           start: typeof n.start === 'string' ? n.start : undefined,
           end: typeof n.end === 'string' ? n.end : undefined,
           sourceName: typeof n.source?.name === 'string' ? stripHtmlPlain(n.source.name) : undefined,
-          sourceUrl:
-            typeof n.source?.url === 'string' && /^https:\/\//i.test(n.source.url)
-              ? n.source.url
-              : undefined,
+          sourceUrl: normalizeReservationUrl(n.source?.url),
         }))
         .filter((n) => n.title || n.description);
 
@@ -1272,6 +1308,23 @@ async function start() {
   >();
 
   app.post('/api/campflare/webhook', (req, res) => {
+    const expectedSecret = process.env.CAMPFLARE_WEBHOOK_SECRET?.trim();
+    if (expectedSecret) {
+      const providedHeader = String(
+        req.headers['x-campflare-secret'] ||
+          req.headers['x-webhook-secret'] ||
+          ''
+      ).trim();
+      const expectedBuf = Buffer.from(expectedSecret);
+      const providedBuf = Buffer.from(providedHeader);
+      if (
+        expectedBuf.length !== providedBuf.length ||
+        !crypto.timingSafeEqual(expectedBuf, providedBuf)
+      ) {
+        res.status(401).json({ error: 'Unauthorized webhook request.' });
+        return;
+      }
+    }
     const payload = (req.body || {}) as Record<string, any>;
     const alertId = typeof payload.alert_id === 'string' ? payload.alert_id.trim() : '';
     if (/^[A-Za-z0-9_-]{1,120}$/.test(alertId)) {
@@ -1411,19 +1464,27 @@ async function start() {
 
       let upstream = await createAlert(requestBody);
 
-      // If the Campflare account has no default webhook configured yet, retry using our public HTTPS webhook receiver if running behind an HTTPS proxy
+      // If the Campflare account has no default webhook configured yet, retry using our validated public HTTPS webhook receiver
       if (upstream.status === 400 && !requestBody.webhook_override_url) {
         const forwardedProto = String(req.headers['x-forwarded-proto'] || req.protocol || '')
           .split(',')[0]
           .trim()
           .toLowerCase();
-        const host = String(req.headers['x-forwarded-host'] || req.get('host') || '').trim();
+        const rawHost = String(req.headers['x-forwarded-host'] || req.get('host') || '')
+          .split(',')[0]
+          .trim();
         const appUrlEnv = process.env.APP_URL?.trim();
         let fallbackWebhook = '';
-        if (appUrlEnv && /^https:\/\/[^\s]+$/i.test(appUrlEnv) && !/localhost|127\.0\.0\.1/i.test(appUrlEnv)) {
-          fallbackWebhook = `${appUrlEnv.replace(/\/$/, '')}/api/campflare/webhook`;
-        } else if (forwardedProto === 'https' && host && !/localhost|127\.0\.0\.1/i.test(host)) {
-          fallbackWebhook = `https://${host}/api/campflare/webhook`;
+        if (appUrlEnv) {
+          const parsedAppUrl = isPublicHttpsWebhookUrl(`${appUrlEnv.replace(/\/$/, '')}/api/campflare/webhook`);
+          if (parsedAppUrl) fallbackWebhook = parsedAppUrl.toString();
+        } else if (
+          forwardedProto === 'https' &&
+          rawHost &&
+          /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(rawHost)
+        ) {
+          const parsedHostUrl = isPublicHttpsWebhookUrl(`https://${rawHost}/api/campflare/webhook`);
+          if (parsedHostUrl) fallbackWebhook = parsedHostUrl.toString();
         }
         if (fallbackWebhook) {
           upstream = await createAlert({
@@ -1469,8 +1530,12 @@ async function start() {
         notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to create Campflare alert.';
-      res.status(msg.startsWith('AUTH_ERROR') ? 502 : 500).json({ error: msg });
+      const isAuthError = err instanceof Error && err.message.startsWith('AUTH_ERROR');
+      res.status(isAuthError ? 502 : 500).json({
+        error: isAuthError
+          ? 'Campflare rejected the API key. Check server configuration.'
+          : 'Unable to create Campflare alert right now.',
+      });
     }
   });
 
@@ -1591,7 +1656,8 @@ async function start() {
       });
 
       if (!upstream.ok) {
-        res.status(upstream.status === 401 || upstream.status === 403 ? 502 : upstream.status).json({
+        const status = upstream.status === 429 ? 429 : 502;
+        res.status(status).json({
           error: `Recreation.gov returned HTTP ${upstream.status}. Check your RIDB_API_KEY.`,
         });
         return;

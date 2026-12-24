@@ -899,7 +899,7 @@ export const EXTRA_CAMPFLARE_PARKS: Park[] = [
     "notes": "Electric hookup sites verified. Max RV ~45 ft. Full-service RV and tent campground at historic Fort Monroe National Monument in Hampton, Virginia, featuring a country store, clubhouse, and beach access. Climate: NOAA 1991–2020 (Norfolk Nas, VA, 5 mi away).",
     "campflareFacilityId": "the-colonies-rv-travel-park-country-store-408",
     "ridbFacilityId": "258758",
-    "bookingUrl": "https://thecoloniesrvtravelpark.com",
+    "bookingUrl": "https://thecoloniesrvtravelpark.com/",
     "lat": 37.0221,
     "lng": -76.2989,
     "cell": {
@@ -5299,7 +5299,9 @@ export const EXTRA_CAMPFLARE_PARKS: Park[] = [
     "priceRange": [
       18,
       40
-    ]
+    ],
+    "ridbFacilityId": "232009",
+    "bookingUrl": "https://www.recreation.gov/camping/campgrounds/232009"
   },
   {
     "id": 659,
@@ -5389,7 +5391,9 @@ export const EXTRA_CAMPFLARE_PARKS: Park[] = [
     "priceRange": [
       12,
       40
-    ]
+    ],
+    "ridbFacilityId": "267551",
+    "bookingUrl": "https://www.recreation.gov/camping/campgrounds/267551"
   },
   {
     "id": 660,

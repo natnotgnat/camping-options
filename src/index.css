@@ -2,8 +2,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Fraunces", Georgia, Cambria, serif;
-  --font-sans: "Source Sans 3", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   --color-canvas: var(--bg-canvas);
@@ -21,33 +21,33 @@
 }
 
 :root {
-  --bg-canvas: #f6f3ed;
+  --bg-canvas: #f8f9fa;
   --bg-surface: #ffffff;
-  --bg-subtle: #ece8df;
-  --text-ink: #1b2620;
-  --text-muted: #4b5750;
-  --text-faint: #6b746d;
-  --border-line: #dbd5c8;
-  --border-line-soft: #eae5da;
-  --accent-forest: #214e34;
+  --bg-subtle: #f1f3f5;
+  --text-ink: #111827;
+  --text-muted: #4b5563;
+  --text-faint: #6b7280;
+  --border-line: #e2e5ea;
+  --border-line-soft: #eef0f3;
+  --accent-forest: #1b5e3f;
   --accent-forest-ink: #ffffff;
-  --accent-warm: #b45309;
-  --accent-cool: #2c5d7a;
+  --accent-warm: #c2410c;
+  --accent-cool: #1d4ed8;
 }
 
 .dark {
-  --bg-canvas: #121714;
-  --bg-surface: #1a211d;
-  --bg-subtle: #242d28;
-  --text-ink: #f0eee8;
-  --text-muted: #b2b9b2;
-  --text-faint: #89948b;
-  --border-line: #2e3932;
-  --border-line-soft: #222b26;
-  --accent-forest: #4da16f;
-  --accent-forest-ink: #0f1712;
-  --accent-warm: #e09248;
-  --accent-cool: #70a8c9;
+  --bg-canvas: #0f1115;
+  --bg-surface: #171a20;
+  --bg-subtle: #20242c;
+  --text-ink: #f3f4f6;
+  --text-muted: #aeb6c2;
+  --text-faint: #848d9a;
+  --border-line: #282e38;
+  --border-line-soft: #1f242c;
+  --accent-forest: #4db380;
+  --accent-forest-ink: #0c1410;
+  --accent-warm: #fb923c;
+  --accent-cool: #60a5fa;
 }
 
 @layer base {
@@ -55,14 +55,25 @@
     font-family: var(--font-sans);
     background-color: var(--bg-canvas);
     color: var(--text-ink);
+    -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+    text-wrap: balance;
   }
 
   body {
     min-height: 100vh;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--accent-forest);
+    outline-offset: 2px;
   }
 
   .tabular-nums {

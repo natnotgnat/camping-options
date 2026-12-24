@@ -49,6 +49,8 @@ const DEFAULT_FILTERS: FilterState = {
   region: '',
   maxDrive: 5,
   activity: '',
+  activities: [],
+  requireAllActivities: false,
   hookup: '',
   type: '',
   rvlen: 0,
@@ -136,6 +138,13 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
   }, [dark]);
+
+  // Reset scroll position when switching primary tabs
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [view]);
 
   // Persist user preferences
   useEffect(() => {
@@ -237,7 +246,9 @@ export function App() {
     if (filters.state) n++;
     if (filters.region) n++;
     if (filters.maxDrive !== 5) n++;
-    if (filters.activity) n++;
+    if (filters.activities && filters.activities.length > 0) n++;
+    else if (filters.activity) n++;
+    if (filters.requireAllActivities && ((filters.activities && filters.activities.length > 0) || filters.activity)) n++;
     if (filters.hookup) n++;
     if (filters.type) n++;
     if (filters.rvlen > 0) n++;
@@ -256,7 +267,7 @@ export function App() {
       return {
         ...prev,
         sortBy: col,
-        sortDir: col === 'season' ? 'desc' : 'asc',
+        sortDir: col === 'season' || col === 'activities' ? 'desc' : 'asc',
       };
     });
   };
@@ -319,6 +330,11 @@ export function App() {
   const handleInspectPark = (id: number) => {
     setSelectedId(id);
     setView('matrix');
+    window.setTimeout(() => {
+      document
+        .getElementById('park-detail-panel')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
   };
 
   const handleViewOnMap = (id: number) => {
@@ -374,20 +390,20 @@ export function App() {
         </div>
       )}
 
-      {/* Top Bar: Clean 3-zone desktop header, compact phone header */}
+      {/* Top Navigation */}
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-4 px-4 md:gap-8 md:px-6">
+        <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-4 px-4 md:gap-8 md:px-6">
           <button
             type="button"
             onClick={() => setView('find')}
-            className="font-display text-lg font-semibold tracking-tight text-ink whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-[17px] font-bold tracking-tight text-ink whitespace-nowrap shrink-0 cursor-pointer"
           >
             RV Camping Planner
           </button>
 
           <nav
             aria-label="Primary views"
-            className="hidden md:flex md:items-center md:gap-5"
+            className="hidden md:flex md:items-center md:gap-6"
           >
             {navItems.map((item) => {
               const active = view === item.key;
@@ -396,13 +412,14 @@ export function App() {
                   key={item.key}
                   type="button"
                   onClick={() => setView(item.key)}
-                  className={`border-b-2 px-1 py-4 text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    active
-                      ? 'border-forest text-ink'
-                      : 'border-transparent text-muted hover:text-ink'
+                  className={`relative py-4 text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active ? 'text-ink font-semibold' : 'text-muted hover:text-ink'
                   }`}
                 >
                   {item.label}
+                  {active && (
+                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-forest" />
+                  )}
                 </button>
               );
             })}
@@ -413,7 +430,8 @@ export function App() {
               type="button"
               onClick={() => setDark((v) => !v)}
               aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-canvas text-muted hover:bg-subtle hover:text-ink shrink-0 cursor-pointer md:hidden"
+              title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-subtle hover:text-ink shrink-0 cursor-pointer transition-colors"
             >
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -421,71 +439,63 @@ export function App() {
               type="button"
               onClick={() => setShowAddModal(true)}
               aria-label="Add campground"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-forest px-3 text-xs font-semibold text-forest-ink hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer transition-opacity md:px-3.5 md:text-sm"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-forest px-3.5 text-sm font-semibold text-forest-ink hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
             >
-              <Plus className="h-4 w-4 md:hidden" />
-              <span className="hidden sm:inline">Add campground</span>
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Add park</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1380px] space-y-4 px-4 pt-4 pb-24 md:px-6 md:py-5 md:pb-8">
-        {/* Compact page context + utility actions */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink md:text-[26px]">
-              {view === 'find'
-                ? 'Find a camping spot'
-                : view === 'map'
-                ? 'Campground map'
-                : view === 'month'
-                ? 'Best campgrounds by month'
-                : view === 'compare'
-                ? 'Compare campgrounds'
-                : view === 'saved'
-                ? 'Saved & visited'
-                : 'Climate matrix'}
-            </h1>
-            <p className="mt-0.5 text-sm text-muted">
-              From Durham, NC · Electric &amp; full-hookup spots within ~5 hours
-            </p>
+      <main className="mx-auto max-w-[1400px] space-y-5 px-4 pt-5 pb-24 md:px-6 md:pb-10">
+        {/* Clean page heading + secondary utilities */}
+        {view !== 'find' && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="font-display text-xl font-bold tracking-tight text-ink md:text-2xl">
+                {view === 'map'
+                  ? 'Campground map'
+                  : view === 'month'
+                  ? 'Best campgrounds by month'
+                  : view === 'compare'
+                  ? 'Compare campgrounds'
+                  : view === 'saved'
+                  ? 'Saved & visited'
+                  : 'Climate matrix'}
+              </h1>
+              <p className="mt-0.5 text-sm text-muted">
+                Driving from Durham, NC
+              </p>
+            </div>
+            <div className="hidden items-center gap-2 shrink-0 md:flex">
+              <button
+                type="button"
+                onClick={() => exportParksCsv(filteredParks, maxH, minL)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </button>
+            </div>
           </div>
-          <div className="hidden items-center gap-2 shrink-0 md:flex">
-            <button
-              type="button"
-              onClick={() => exportParksCsv(filteredParks, maxH, minL)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export CSV
-            </button>
-            <button
-              type="button"
-              onClick={() => setDark((v) => !v)}
-              aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-subtle hover:text-ink shrink-0 cursor-pointer"
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
+        )}
 
         {/* Comfort Sliders & Filters */}
         {(view === 'matrix' || view === 'map' || view === 'month') && (
           <section
             aria-label="Climate thresholds and filters"
-            className="space-y-3 rounded-xl border border-line bg-surface p-4"
+            className="space-y-3 border-b border-line pb-4"
           >
             {/* Row 1: Threshold sliders + search */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                <div className="min-w-[210px]">
+                <div className="min-w-[200px]">
                   <label
                     htmlFor="ac-limit"
-                    className="flex items-center justify-between text-xs text-muted"
+                    className="flex items-center justify-between text-xs font-medium text-muted"
                   >
-                    <span>AC limit (avg high max)</span>
+                    <span>Max high temp</span>
                     <span className="font-mono font-semibold tabular-nums text-warm">
                       {maxH}°F
                     </span>
@@ -502,12 +512,12 @@ export function App() {
                   />
                 </div>
 
-                <div className="min-w-[210px]">
+                <div className="min-w-[200px]">
                   <label
                     htmlFor="heat-limit"
-                    className="flex items-center justify-between text-xs text-muted"
+                    className="flex items-center justify-between text-xs font-medium text-muted"
                   >
-                    <span>Heat limit (avg low min)</span>
+                    <span>Min low temp</span>
                     <span className="font-mono font-semibold tabular-nums text-cool">
                       {minL}°F
                     </span>
@@ -535,7 +545,7 @@ export function App() {
                   }
                   placeholder="Search parks, regions, notes..."
                   aria-label="Search campgrounds"
-                  className="h-9 w-full rounded-lg border border-line bg-canvas pl-8 pr-3 text-xs text-ink placeholder:text-faint focus:border-ink/40 focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-xs text-ink placeholder:text-faint focus:border-ink/40 focus:outline-none"
                 />
               </div>
             </div>
@@ -551,7 +561,7 @@ export function App() {
                     state: e.target.value as '' | StateCode,
                   }))
                 }
-                className="h-8 rounded-md border border-line bg-canvas px-2 text-xs text-ink cursor-pointer"
+                className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink cursor-pointer"
               >
                 <option value="">All states</option>
                 <option value="NC">NC</option>
@@ -572,7 +582,7 @@ export function App() {
                     region: e.target.value as '' | Region,
                   }))
                 }
-                className="h-8 rounded-md border border-line bg-canvas px-2 text-xs text-ink cursor-pointer"
+                className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink cursor-pointer"
               >
                 <option value="">All regions</option>
                 <option value="Mountains">Mountains</option>
@@ -591,7 +601,7 @@ export function App() {
                     maxDrive: Number(e.target.value),
                   }))
                 }
-                className="h-8 rounded-md border border-line bg-canvas px-2 text-xs text-ink cursor-pointer"
+                className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink cursor-pointer"
               >
                 <option value={5}>Drive: ≤ 5h</option>
                 <option value={1}>≤ 1h</option>
@@ -604,22 +614,25 @@ export function App() {
               </select>
 
               <select
-                aria-label="Filter by activity"
-                value={filters.activity}
-                onChange={(e) =>
+                aria-label="Sort campgrounds"
+                value={filters.sortBy}
+                onChange={(e) => {
+                  const col = e.target.value as FilterState['sortBy'];
                   setFilters((prev) => ({
                     ...prev,
-                    activity: e.target.value as '' | ActivityKey,
-                  }))
-                }
-                className="h-8 rounded-md border border-line bg-canvas px-2 text-xs text-ink cursor-pointer"
+                    sortBy: col,
+                    sortDir: col === 'season' || col === 'activities' ? 'desc' : 'asc',
+                  }));
+                }}
+                className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink cursor-pointer"
               >
-                <option value="">All activities</option>
-                {(Object.keys(ACTIVITY_META) as ActivityKey[]).map((key) => (
-                  <option key={key} value={key}>
-                    {ACTIVITY_META[key].label}
-                  </option>
-                ))}
+                <option value="season">Sort: Best season</option>
+                <option value="activities">Sort: Activities</option>
+                <option value="drive">Sort: Drive time</option>
+                <option value="monthHigh">Sort: Month high</option>
+                <option value="julyHigh">Sort: July high</option>
+                <option value="janLow">Sort: Jan low</option>
+                <option value="name">Sort: Name</option>
               </select>
 
               <select
@@ -631,7 +644,7 @@ export function App() {
                     hookup: e.target.value as FilterState['hookup'],
                   }))
                 }
-                className="h-8 rounded-md border border-line bg-canvas px-2 text-xs text-ink cursor-pointer"
+                className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink cursor-pointer"
               >
                 <option value="">No hookup</option>
                 <option value="ok">Electric + water</option>
@@ -647,7 +660,7 @@ export function App() {
                     type: e.target.value as FilterState['type'],
                   }))
                 }
-                className="h-8 rounded-md border border-line bg-canvas px-2 text-xs text-ink cursor-pointer"
+                className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink cursor-pointer"
               >
                 <option value="">All types</option>
                 <option value="state">State &amp; NPS only</option>
@@ -664,7 +677,7 @@ export function App() {
                     price: e.target.value as '' | PriceTier,
                   }))
                 }
-                className="h-8 rounded-md border border-line bg-canvas px-2 text-xs text-ink cursor-pointer"
+                className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink cursor-pointer"
               >
                 <option value="">All prices</option>
                 <option value="$">$ (State / NPS)</option>
@@ -681,7 +694,7 @@ export function App() {
                     rvlen: Number(e.target.value),
                   }))
                 }
-                className="h-8 rounded-md border border-line bg-canvas px-2 text-xs text-ink cursor-pointer"
+                className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink cursor-pointer"
               >
                 <option value={0}>Any RV size</option>
                 <option value={30}>≤ 30 ft fits</option>
@@ -698,7 +711,7 @@ export function App() {
                     openInMonth: e.target.value === '' ? null : Number(e.target.value),
                   }))
                 }
-                className="h-8 rounded-md border border-line bg-canvas px-2 text-xs text-ink cursor-pointer"
+                className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink cursor-pointer"
               >
                 <option value="">Open any month</option>
                 {MONTHS.map((m, i) => (
@@ -759,6 +772,75 @@ export function App() {
                   <RotateCcw className="h-3 w-3" />
                   Reset ({activeFilterCount})
                 </button>
+              )}
+            </div>
+
+            {/* Row 3: Multi-select Activity Toggles & Require-All */}
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-line-soft pt-2.5">
+              <span className="mr-1 text-[11px] font-semibold text-faint">Activities:</span>
+              {(Object.keys(ACTIVITY_META) as ActivityKey[]).map((key) => {
+                const selectedList = filters.activities ?? (filters.activity ? [filters.activity] : []);
+                const active = selectedList.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setFilters((prev) => {
+                        const curr = prev.activities ?? (prev.activity ? [prev.activity] : []);
+                        const next = curr.includes(key)
+                          ? curr.filter((a) => a !== key)
+                          : [...curr, key];
+                        return {
+                          ...prev,
+                          activity: next.length === 1 ? next[0] : '',
+                          activities: next,
+                          requireAllActivities: next.length === 0 ? false : prev.requireAllActivities,
+                        };
+                      })
+                    }
+                    className={`rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? 'border-forest/45 bg-forest/12 text-forest font-semibold'
+                        : 'border-line bg-surface text-muted hover:bg-subtle hover:text-ink'
+                    }`}
+                  >
+                    {ACTIVITY_META[key].label}
+                  </button>
+                );
+              })}
+              {((filters.activities && filters.activities.length > 0) || Boolean(filters.activity)) && (
+                <>
+                  <label className="ml-2 inline-flex items-center gap-1.5 text-xs text-muted cursor-pointer whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(filters.requireAllActivities)}
+                      onChange={(e) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          requireAllActivities: e.target.checked,
+                        }))
+                      }
+                      className="rounded border-line accent-ink"
+                    />
+                    Require all selected
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        activity: '',
+                        activities: [],
+                        requireAllActivities: false,
+                      }))
+                    }
+                    className="ml-1 text-[11px] font-medium text-muted underline decoration-line underline-offset-2 hover:text-ink cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                </>
               )}
             </div>
 

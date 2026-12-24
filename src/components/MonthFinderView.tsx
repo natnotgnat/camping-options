@@ -59,10 +59,10 @@ export function MonthFinderView({
   return (
     <div className="space-y-5">
       {/* Month selector bar */}
-      <div className="rounded-xl border border-line bg-surface p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+      <div className="space-y-3 border-b border-line pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-ink">
+            <h2 className="font-display text-base font-semibold text-ink">
               Best campgrounds in {FULL_MONTHS[monthIndex]}
             </h2>
             <p className="text-xs text-muted">
@@ -77,16 +77,16 @@ export function MonthFinderView({
               <button
                 type="button"
                 onClick={() => setShowOutsideTemp((v) => !v)}
-                className="rounded-md border border-line bg-canvas px-2.5 py-1 text-xs font-medium text-muted hover:text-ink cursor-pointer"
+                className="rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-muted hover:text-ink cursor-pointer"
               >
                 {showOutsideTemp
                   ? 'Hide outside temp'
                   : `Show outside temp (${outTempCount})`}
               </button>
             )}
-            <span className="text-xs text-faint">
-              Using AC limit <span className="font-mono tabular-nums">{maxH}°F</span> · Heat limit{' '}
-              <span className="font-mono tabular-nums">{minL}°F</span>
+            <span className="text-xs text-faint tabular-nums">
+              Limits: ≤ <span className="font-mono">{maxH}°F</span> high · ≥{' '}
+              <span className="font-mono">{minL}°F</span> low
             </span>
           </div>
         </div>
@@ -104,12 +104,12 @@ export function MonthFinderView({
                 onClick={() => onMonthChange(i)}
                 className={`rounded-lg border px-2 py-2 text-center transition-colors cursor-pointer ${
                   active
-                    ? 'border-ink bg-ink text-surface'
-                    : 'border-line bg-canvas text-ink hover:bg-subtle'
+                    ? 'border-forest bg-forest text-forest-ink'
+                    : 'border-line bg-surface text-ink hover:bg-subtle'
                 }`}
               >
                 <div className="font-mono text-xs font-semibold">{m}</div>
-                <div className={`mt-0.5 font-mono text-[10px] tabular-nums ${active ? 'opacity-80' : 'text-faint'}`}>
+                <div className={`mt-0.5 font-mono text-[10px] tabular-nums ${active ? 'opacity-85' : 'text-faint'}`}>
                   {idealCount} ideal
                 </div>
               </button>
@@ -180,7 +180,7 @@ export function MonthFinderView({
                             onInspectPark(park.id);
                           }
                         }}
-                        className="flex flex-col justify-between rounded-xl border border-line bg-surface p-4 text-left transition-colors hover:bg-subtle/60 cursor-pointer"
+                        className="flex flex-col justify-between rounded-xl border border-line bg-surface p-4 text-left transition-[border-color,box-shadow] duration-150 hover:border-ink/20 hover:shadow-[0_4px_14px_rgba(17,24,39,0.06)] dark:hover:shadow-[0_4px_16px_rgba(0,0,0,0.3)] cursor-pointer"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -188,7 +188,7 @@ export function MonthFinderView({
                               {closed && (
                                 <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                               )}
-                              <h4 className="truncate text-sm font-semibold text-ink">
+                              <h4 className="truncate font-display text-[15px] font-semibold text-ink">
                                 {park.name}
                               </h4>
                             </div>
@@ -205,7 +205,7 @@ export function MonthFinderView({
                             aria-label={meta.favorite ? `Remove ${park.name} from saved` : `Save ${park.name}`}
                             className={`rounded p-1 cursor-pointer shrink-0 ${
                               meta.favorite
-                                ? 'text-amber-600 dark:text-amber-400'
+                                ? 'text-amber-500'
                                 : 'text-faint hover:text-ink'
                             }`}
                           >
@@ -214,11 +214,13 @@ export function MonthFinderView({
                         </div>
 
                         <div className="mt-3 flex items-baseline justify-between gap-2 border-t border-line-soft pt-2.5">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5">
                             <span
-                              className="rounded px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums"
-                              style={{ backgroundColor: style.bg, color: style.fg }}
-                            >
+                              className="inline-block h-2 w-2 rounded-full shrink-0"
+                              style={{ backgroundColor: style.swatch }}
+                              aria-hidden="true"
+                            />
+                            <span className="font-mono text-xs font-semibold tabular-nums text-ink">
                               {h}° / {l}°
                             </span>
                             <span className="font-mono text-[11px] tabular-nums text-faint">

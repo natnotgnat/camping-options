@@ -68,11 +68,6 @@ export function normalizeBookingUrl(rawUrl?: string | null): string | null {
   if (typeof rawUrl !== 'string') return null;
   const trimmed = rawUrl.trim();
   if (!/^https?:\/\/[^\s]+$/i.test(trimmed)) return null;
-  // Virginia State Parks legacy hash-bang links (e.g. /Web/#!park/24) can render blank;
-  // normalize to the official entry portal linked by dcr.virginia.gov.
-  if (/^https?:\/\/(www\.)?reservevaparks\.com\/web\/#!park\//i.test(trimmed)) {
-    return 'https://reservevaparks.com/web/';
-  }
   return trimmed;
 }
 

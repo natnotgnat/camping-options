@@ -121,7 +121,7 @@ export function MatrixView({
             onClick={() => onSortChange('monthHigh')}
             className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
               sortBy === 'monthHigh'
-                ? 'border-ink bg-ink text-surface'
+                ? 'border-forest/45 bg-forest/12 font-semibold text-forest'
                 : 'border-line bg-surface text-muted hover:text-ink'
             }`}
             title={`Sort by ${MONTHS[hlMonth ?? 6]} high temperature`}
@@ -158,7 +158,7 @@ export function MatrixView({
       </div>
 
       {/* Main Climate Matrix */}
-      <div className="overflow-hidden rounded-xl border border-line bg-surface">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(17,24,39,0.04)] dark:shadow-none">
         <div className="max-h-[540px] overflow-auto">
           <table className="w-full min-w-[980px] border-collapse text-left">
             <thead className="sticky top-0 z-10 border-b border-line bg-surface">
@@ -211,7 +211,15 @@ export function MatrixView({
                     OK{renderSortIcon('season')}
                   </button>
                 </th>
-                <th className="min-w-[165px] py-2.5 pl-2 pr-4">Activities</th>
+                <th className="min-w-[165px] py-2.5 pl-2 pr-4">
+                  <button
+                    type="button"
+                    onClick={() => onSortChange('activities')}
+                    className="inline-flex items-center hover:text-ink cursor-pointer"
+                  >
+                    Activities{renderSortIcon('activities')}
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line-soft">

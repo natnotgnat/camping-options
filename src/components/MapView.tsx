@@ -357,9 +357,18 @@ function MapWorkspace({
   // Locate a focused park automatically if requested (e.g. from "View on map" button)
   const lastFocusedRef = useRef<number | null>(null);
   useEffect(() => {
-    if (focusParkId === null || !placesLib || !map) return;
+    if (focusParkId === null) {
+      lastFocusedRef.current = null;
+      return;
+    }
+    if (!visibleParks.some((p) => p.id === focusParkId)) {
+      lastFocusedRef.current = null;
+      onFocusParkChange(null);
+      return;
+    }
+    if (!placesLib || !map) return;
     if (lastFocusedRef.current === focusParkId) return;
-    const park = parks.find((p) => p.id === focusParkId);
+    const park = visibleParks.find((p) => p.id === focusParkId);
     if (!park) return;
 
     lastFocusedRef.current = focusParkId;
@@ -395,7 +404,7 @@ function MapWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [focusParkId, parks, placesLib, map, lookupPark]);
+  }, [focusParkId, visibleParks, onFocusParkChange, placesLib, map, lookupPark]);
 
   const unlocatedParks = useMemo(
     () => visibleParks.filter((p) => !locations[p.id] && !notFoundIds[p.id]),
@@ -511,7 +520,7 @@ function MapWorkspace({
   return (
     <div className="space-y-3">
       {/* Map controls bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3.5 py-2.5 shadow-[0_1px_2px_rgba(17,24,39,0.04)] dark:shadow-none">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-muted">Pin color:</span>
           <select
@@ -520,7 +529,7 @@ function MapWorkspace({
             onChange={(e) =>
               onMonthChange(e.target.value === '' ? null : Number(e.target.value))
             }
-            className="h-8 rounded-md border border-line bg-canvas px-2.5 text-xs text-ink cursor-pointer"
+            className="h-8 rounded-md border border-line bg-surface px-2.5 text-xs text-ink cursor-pointer"
           >
             <option value="">Seasonal score (all year)</option>
             {MONTHS.map((m, i) => (
@@ -541,7 +550,7 @@ function MapWorkspace({
                 type="checkbox"
                 checked={hideOutsideTemp}
                 onChange={(e) => setHideOutsideTemp(e.target.checked)}
-                className="rounded border-line accent-ink"
+                className="rounded border-line accent-forest"
               />
               Within {maxH}°/{minL}°
             </label>
@@ -553,7 +562,7 @@ function MapWorkspace({
             <button
               type="button"
               onClick={handleStopBatch}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-canvas px-3 text-xs font-medium text-ink hover:bg-subtle whitespace-nowrap cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle whitespace-nowrap cursor-pointer"
             >
               <Square className="h-3 w-3 fill-current" />
               Stop ({batchProgress.done}/{batchProgress.total})
@@ -564,7 +573,7 @@ function MapWorkspace({
                 type="button"
                 onClick={handleLocateAll}
                 disabled={!placesLib}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-ink px-3 text-xs font-medium text-surface hover:opacity-90 disabled:opacity-40 whitespace-nowrap cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-forest px-3 text-xs font-semibold text-forest-ink hover:opacity-90 disabled:opacity-40 whitespace-nowrap cursor-pointer"
               >
                 <LocateFixed className="h-3.5 w-3.5" />
                 Locate campgrounds ({unlocatedParks.length})
@@ -576,7 +585,7 @@ function MapWorkspace({
             <button
               type="button"
               onClick={handleFitPins}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-canvas px-3 text-xs font-medium text-ink hover:bg-subtle whitespace-nowrap cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle whitespace-nowrap cursor-pointer"
             >
               <Maximize2 className="h-3.5 w-3.5" />
               Fit pins

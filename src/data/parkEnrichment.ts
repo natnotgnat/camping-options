@@ -1478,7 +1478,7 @@ export const PARK_ENRICHMENT: Record<number, Partial<Park>> = {
     },
     "agency": "West Virginia State Parks",
     "rvmax": 70,
-    "bookingUrl": "https://book.wvstateparks.com/"
+    "bookingUrl": "https://book.wvstateparks.com/Ecomm/Listings/SupplierDetail/7816932/en-US/?supplierid=7989180"
   },
   "435": {
     "campflareFacilityId": "twin-falls-resort-state-park",
@@ -1496,7 +1496,7 @@ export const PARK_ENRICHMENT: Record<number, Partial<Park>> = {
     },
     "agency": "West Virginia State Parks",
     "rvmax": 70,
-    "bookingUrl": "https://book.wvstateparks.com/"
+    "bookingUrl": "https://book.wvstateparks.com/Ecomm/Listings/SupplierDetail/7816932/en-US/?supplierid=7989230"
   },
   "436": {
     "campflareFacilityId": "babcock-state-park",

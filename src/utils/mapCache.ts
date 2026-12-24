@@ -10,22 +10,39 @@ export interface ResolvedLocation {
 
 const CACHE_KEY = 'rv_map_locs_v1';
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30-day cache limit per GMP Terms
+const MAX_CACHE_ENTRIES = 500;
 
 export function loadCachedLocations(): Record<number, ResolvedLocation> {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, ResolvedLocation>;
+    if (!parsed || typeof parsed !== 'object') return {};
     const now = Date.now();
     const valid: Record<number, ResolvedLocation> = {};
     for (const [k, val] of Object.entries(parsed)) {
+      const id = Number(k);
       if (
+        Number.isFinite(id) &&
         val &&
         typeof val.lat === 'number' &&
+        Number.isFinite(val.lat) &&
+        val.lat >= -90 &&
+        val.lat <= 90 &&
         typeof val.lng === 'number' &&
-        now - (val.cachedAt || 0) < CACHE_TTL_MS
+        Number.isFinite(val.lng) &&
+        val.lng >= -180 &&
+        val.lng <= 180 &&
+        typeof val.cachedAt === 'number' &&
+        now - val.cachedAt < CACHE_TTL_MS
       ) {
-        valid[Number(k)] = val;
+        valid[id] = {
+          lat: val.lat,
+          lng: val.lng,
+          placeId: typeof val.placeId === 'string' ? val.placeId : '',
+          formattedAddress: typeof val.formattedAddress === 'string' ? val.formattedAddress : '',
+          cachedAt: val.cachedAt,
+        };
       }
     }
     return valid;
@@ -36,7 +53,16 @@ export function loadCachedLocations(): Record<number, ResolvedLocation> {
 
 export function saveCachedLocations(locs: Record<number, ResolvedLocation>): void {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(locs));
+    const entries = Object.entries(locs);
+    const trimmed =
+      entries.length > MAX_CACHE_ENTRIES
+        ? Object.fromEntries(
+            entries
+              .sort(([, a], [, b]) => (b.cachedAt || 0) - (a.cachedAt || 0))
+              .slice(0, MAX_CACHE_ENTRIES)
+          )
+        : locs;
+    localStorage.setItem(CACHE_KEY, JSON.stringify(trimmed));
   } catch {
     // Ignore storage quota errors
   }

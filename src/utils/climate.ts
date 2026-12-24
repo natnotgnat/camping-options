@@ -350,10 +350,15 @@ export function filterAndSortParks(
       if (a.isHome) return -1;
       if (b.isHome) return 1;
       const mult = filters.sortDir === 'asc' ? 1 : -1;
-      if (filters.sortBy === 'activities' && queryActs.length > 0) {
-        const matchA = queryActs.filter((act) => a.acts.includes(act)).length;
-        const matchB = queryActs.filter((act) => b.acts.includes(act)).length;
-        if (matchB !== matchA) return matchB - matchA;
+      if (filters.sortBy === 'activities') {
+        if (queryActs.length > 0) {
+          const matchA = queryActs.filter((act) => a.acts.includes(act)).length;
+          const matchB = queryActs.filter((act) => b.acts.includes(act)).length;
+          if (matchB !== matchA) return filters.sortDir === 'desc' ? matchB - matchA : matchA - matchB;
+        } else {
+          const diff = b.acts.length - a.acts.length;
+          if (diff !== 0) return filters.sortDir === 'desc' ? diff : -diff;
+        }
       }
       if (filters.sortBy === 'season') {
         const diff = countGoodMonths(b, maxH, minL) - countGoodMonths(a, maxH, minL);
@@ -399,8 +404,11 @@ export function exportParksCsv(parks: Park[], maxH: number, minL: number): void 
   ];
 
   const escape = (val: string | number) => {
-    const s = String(val);
-    if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    let s = String(val);
+    if (typeof val === 'string' && /^[=+\-@\t\r]/.test(s)) {
+      s = `'${s}`;
+    }
+    if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
     return s;
   };
 
