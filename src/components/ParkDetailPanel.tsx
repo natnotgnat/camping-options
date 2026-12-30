@@ -461,7 +461,7 @@ export function ParkDetailPanel({
                   setCheckIn(e.target.value);
                   setAvailResult(null);
                 }}
-                className="h-8 rounded-md border border-line bg-surface px-2 font-mono text-xs text-ink"
+                className="h-9 min-w-[140px] flex-1 rounded-md border border-line bg-surface px-2 font-mono text-[15px] text-ink sm:h-8 sm:flex-none sm:text-xs"
               />
               <select
                 aria-label={`Nights for ${park.name}`}
@@ -470,7 +470,7 @@ export function ParkDetailPanel({
                   setNights(Number(e.target.value));
                   setAvailResult(null);
                 }}
-                className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink"
+                className="h-9 rounded-md border border-line bg-surface px-2 text-[15px] text-ink sm:h-8 sm:text-xs"
               >
                 {[1, 2, 3, 4, 5, 6, 7, 10, 14].map((n) => (
                   <option key={n} value={n}>

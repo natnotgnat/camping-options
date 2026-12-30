@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  CalendarDays,
   Compass,
   Download,
   GitCompareArrows,
@@ -32,7 +33,7 @@ import {
   formatDrive,
   isParkOpen,
 } from './utils/climate';
-import { DEFAULT_RIG_PRESETS, getUpcomingFridayIso } from './utils/booking';
+import { DEFAULT_RIG_PRESETS, formatIsoDateLocal, getUpcomingFridayIso } from './utils/booking';
 import { FindSpotView } from './components/FindSpotView';
 import { MatrixView } from './components/MatrixView';
 import { MapView } from './components/MapView';
@@ -98,18 +99,38 @@ export function App() {
   const [customRigs, setCustomRigs] = useState<RigProfile[]>(() =>
     readStorage<RigProfile[]>('rv_custom_rigs', [])
   );
-  const [tripQuery, setTripQuery] = useState<TripQuery>(() =>
-    readStorage<TripQuery>('rv_trip_query', {
+  const [tripQuery, setTripQuery] = useState<TripQuery>(() => {
+    const fallbackFriday = getUpcomingFridayIso(0);
+    const currentMonth = new Date().getMonth();
+    const todayIso = formatIsoDateLocal(new Date());
+    const defaults: TripQuery = {
       mode: 'dates',
-      checkIn: getUpcomingFridayIso(0),
+      checkIn: fallbackFriday,
       nights: 2,
-      month: new Date().getMonth(),
+      month: currentMonth,
       activities: [],
       maxDrive: 5,
       activeRigId: 'any',
       hideClosed: false,
-    })
-  );
+    };
+    const saved = readStorage<Partial<TripQuery> | null>('rv_trip_query', null);
+    if (!saved) return defaults;
+    const isValidIso =
+      typeof saved.checkIn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(saved.checkIn);
+    const checkIn = isValidIso && saved.checkIn! >= todayIso ? saved.checkIn! : fallbackFriday;
+    const mode = saved.mode === 'month' ? 'month' : 'dates';
+    const month =
+      mode === 'month' && typeof saved.month === 'number' && saved.month >= 0 && saved.month <= 11
+        ? saved.month
+        : currentMonth;
+    return {
+      ...defaults,
+      ...saved,
+      mode,
+      checkIn,
+      month,
+    };
+  });
   const [userMeta, setUserMeta] = useState<Record<number, UserParkMeta>>(() =>
     readStorage<Record<number, UserParkMeta>>('rv_user_meta', {})
   );
@@ -367,12 +388,13 @@ export function App() {
     { key: 'find', label: 'Find', icon: Compass },
     { key: 'map', label: 'Map', icon: MapIcon },
     { key: 'matrix', label: 'Matrix', icon: Table2 },
+    { key: 'month', label: 'Month', icon: CalendarDays },
     { key: 'compare', label: 'Compare', icon: GitCompareArrows, badge: compareIds.length },
     { key: 'saved', label: 'Saved', icon: Star, badge: savedCount },
   ];
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
+    <div className="min-h-screen overflow-x-clip bg-canvas text-ink">
       {quotaExceeded && (
         <div className="sticky top-0 z-50 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-xs text-amber-900 shadow-sm md:text-sm">
           <span>
@@ -448,7 +470,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1400px] space-y-5 px-4 pt-5 pb-24 md:px-6 md:pb-10">
+      <main className="mx-auto max-w-[1400px] space-y-5 px-4 pt-4 pb-28 md:px-6 md:pt-5 md:pb-10">
         {/* Clean page heading + secondary utilities */}
         {view !== 'find' && (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -551,7 +573,7 @@ export function App() {
             </div>
 
             {/* Row 2: Filters */}
-            <div className="flex flex-wrap items-center gap-2 border-t border-line-soft pt-3">
+            <div className="grid grid-cols-2 gap-2 border-t border-line-soft pt-3 sm:flex sm:flex-wrap sm:items-center">
               <select
                 aria-label="Filter by state"
                 value={filters.state}
@@ -767,7 +789,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="ml-auto inline-flex h-8 items-center gap-1 rounded-md border border-line px-2.5 text-xs font-medium text-muted hover:bg-subtle hover:text-ink whitespace-nowrap shrink-0 cursor-pointer"
+                  className="col-span-2 inline-flex h-8 items-center justify-center gap-1 rounded-md border border-line px-2.5 text-xs font-medium text-muted hover:bg-subtle hover:text-ink whitespace-nowrap shrink-0 cursor-pointer sm:col-span-1 sm:ml-auto sm:justify-start"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Reset ({activeFilterCount})
@@ -776,43 +798,45 @@ export function App() {
             </div>
 
             {/* Row 3: Multi-select Activity Toggles & Require-All */}
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-line-soft pt-2.5">
-              <span className="mr-1 text-[11px] font-semibold text-faint">Activities:</span>
-              {(Object.keys(ACTIVITY_META) as ActivityKey[]).map((key) => {
-                const selectedList = filters.activities ?? (filters.activity ? [filters.activity] : []);
-                const active = selectedList.includes(key);
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() =>
-                      setFilters((prev) => {
-                        const curr = prev.activities ?? (prev.activity ? [prev.activity] : []);
-                        const next = curr.includes(key)
-                          ? curr.filter((a) => a !== key)
-                          : [...curr, key];
-                        return {
-                          ...prev,
-                          activity: next.length === 1 ? next[0] : '',
-                          activities: next,
-                          requireAllActivities: next.length === 0 ? false : prev.requireAllActivities,
-                        };
-                      })
-                    }
-                    className={`rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                      active
-                        ? 'border-forest/45 bg-forest/12 text-forest font-semibold'
-                        : 'border-line bg-surface text-muted hover:bg-subtle hover:text-ink'
-                    }`}
-                  >
-                    {ACTIVITY_META[key].label}
-                  </button>
-                );
-              })}
+            <div className="space-y-2 border-t border-line-soft pt-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5 sm:space-y-0">
+              <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+                <span className="mr-1 text-[11px] font-semibold text-faint shrink-0">Activities:</span>
+                {(Object.keys(ACTIVITY_META) as ActivityKey[]).map((key) => {
+                  const selectedList = filters.activities ?? (filters.activity ? [filters.activity] : []);
+                  const active = selectedList.includes(key);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setFilters((prev) => {
+                          const curr = prev.activities ?? (prev.activity ? [prev.activity] : []);
+                          const next = curr.includes(key)
+                            ? curr.filter((a) => a !== key)
+                            : [...curr, key];
+                          return {
+                            ...prev,
+                            activity: next.length === 1 ? next[0] : '',
+                            activities: next,
+                            requireAllActivities: next.length === 0 ? false : prev.requireAllActivities,
+                          };
+                        })
+                      }
+                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer sm:py-1 ${
+                        active
+                          ? 'border-forest/45 bg-forest/12 text-forest font-semibold'
+                          : 'border-line bg-surface text-muted hover:bg-subtle hover:text-ink'
+                      }`}
+                    >
+                      {ACTIVITY_META[key].label}
+                    </button>
+                  );
+                })}
+              </div>
               {((filters.activities && filters.activities.length > 0) || Boolean(filters.activity)) && (
-                <>
-                  <label className="ml-2 inline-flex items-center gap-1.5 text-xs text-muted cursor-pointer whitespace-nowrap">
+                <div className="flex items-center gap-3 sm:ml-2">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-muted cursor-pointer whitespace-nowrap">
                     <input
                       type="checkbox"
                       checked={Boolean(filters.requireAllActivities)}
@@ -822,7 +846,7 @@ export function App() {
                           requireAllActivities: e.target.checked,
                         }))
                       }
-                      className="rounded border-line accent-ink"
+                      className="rounded border-line accent-forest"
                     />
                     Require all selected
                   </label>
@@ -836,11 +860,11 @@ export function App() {
                         requireAllActivities: false,
                       }))
                     }
-                    className="ml-1 text-[11px] font-medium text-muted underline decoration-line underline-offset-2 hover:text-ink cursor-pointer"
+                    className="text-[11px] font-medium text-muted underline decoration-line underline-offset-2 hover:text-ink cursor-pointer"
                   >
                     Clear
                   </button>
-                </>
+                </div>
               )}
             </div>
 
@@ -1018,9 +1042,9 @@ export function App() {
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
-        <div className="grid h-16 grid-cols-5 items-stretch">
+        <div className="grid h-16 grid-cols-6 items-stretch">
           {mobileNavItems.map(({ key, label, icon: Icon, badge }) => {
             const active = view === key;
             return (
@@ -1028,19 +1052,19 @@ export function App() {
                 key={key}
                 type="button"
                 onClick={() => setView(key)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium cursor-pointer transition-colors ${
                   active ? 'text-forest' : 'text-muted'
                 }`}
               >
                 <div className="relative">
-                  <Icon className="h-5 w-5" />
+                  <Icon className="h-[19px] w-[19px]" />
                   {typeof badge === 'number' && badge > 0 && (
-                    <span className="absolute -right-2 -top-1 min-w-[16px] rounded-full bg-forest px-1 text-center text-[10px] font-semibold leading-4 text-forest-ink tabular-nums">
+                    <span className="absolute -right-2 -top-1 min-w-[15px] rounded-full bg-forest px-1 text-center text-[9.5px] font-semibold leading-[15px] text-forest-ink tabular-nums">
                       {badge}
                     </span>
                   )}
                 </div>
-                <span>{label}</span>
+                <span className="truncate">{label}</span>
               </button>
             );
           })}

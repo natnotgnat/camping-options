@@ -993,15 +993,15 @@ export function FindSpotView({
     <div className="space-y-4">
       {/* Compact Horizontal Search Bar */}
       <section aria-label="Find a camping spot" className="space-y-3">
-        <div className="rounded-xl border border-line bg-surface p-2 shadow-[0_1px_2px_rgba(17,24,39,0.04)] dark:shadow-none">
-          <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-0 lg:divide-x lg:divide-line-soft">
+        <div className="rounded-xl border border-line bg-surface p-2.5 shadow-[0_1px_2px_rgba(17,24,39,0.04)] dark:shadow-none lg:p-2">
+          <div className="flex flex-col divide-y divide-line-soft lg:flex-row lg:items-center lg:divide-y-0 lg:divide-x">
             {/* Dates / Month mode + picker */}
-            <div className="flex flex-wrap items-center gap-2 px-1.5 py-0.5 lg:flex-nowrap lg:pr-3">
-              <div className="inline-flex rounded-lg bg-subtle p-0.5 text-xs shrink-0">
+            <div className="flex flex-col gap-2 pb-2.5 lg:flex-row lg:items-center lg:gap-2 lg:pb-0 lg:pr-3">
+              <div className="grid grid-cols-2 rounded-lg bg-subtle p-0.5 text-xs lg:inline-flex lg:shrink-0">
                 <button
                   type="button"
                   onClick={() => onQueryChange({ ...query, mode: 'dates' })}
-                  className={`rounded-md px-2.5 py-1 font-medium cursor-pointer transition-colors ${
+                  className={`rounded-md px-2.5 py-1.5 font-medium cursor-pointer transition-colors lg:py-1 ${
                     query.mode === 'dates'
                       ? 'bg-surface text-ink shadow-xs'
                       : 'text-muted hover:text-ink'
@@ -1012,7 +1012,7 @@ export function FindSpotView({
                 <button
                   type="button"
                   onClick={() => onQueryChange({ ...query, mode: 'month' })}
-                  className={`rounded-md px-2.5 py-1 font-medium cursor-pointer transition-colors ${
+                  className={`rounded-md px-2.5 py-1.5 font-medium cursor-pointer transition-colors lg:py-1 ${
                     query.mode === 'month'
                       ? 'bg-surface text-ink shadow-xs'
                       : 'text-muted hover:text-ink'
@@ -1023,7 +1023,7 @@ export function FindSpotView({
               </div>
 
               {query.mode === 'dates' ? (
-                <>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 lg:flex lg:items-center lg:gap-1.5">
                   <input
                     type="date"
                     aria-label="Check-in date"
@@ -1033,27 +1033,27 @@ export function FindSpotView({
                         onQueryChange({ ...query, checkIn: e.target.value });
                       }
                     }}
-                    className="h-9 min-w-[140px] flex-1 rounded-lg border border-transparent bg-transparent px-2 font-mono text-xs font-medium text-ink hover:bg-subtle focus:border-line focus:bg-surface lg:flex-none"
+                    className="h-10 min-w-0 rounded-lg border border-line-soft bg-subtle/60 px-2.5 font-mono text-[15px] font-medium text-ink hover:bg-subtle focus:border-line focus:bg-surface lg:h-9 lg:w-[144px] lg:border-transparent lg:bg-transparent lg:px-2 lg:text-xs"
                   />
                   <select
                     aria-label="Number of nights"
                     value={query.nights}
                     onChange={(e) => onQueryChange({ ...query, nights: Number(e.target.value) })}
-                    className="h-9 rounded-lg border border-transparent bg-transparent px-2 text-xs font-medium text-ink hover:bg-subtle focus:border-line focus:bg-surface cursor-pointer"
+                    className="h-10 rounded-lg border border-line-soft bg-subtle/60 px-2.5 text-[15px] font-medium text-ink hover:bg-subtle focus:border-line focus:bg-surface cursor-pointer lg:h-9 lg:border-transparent lg:bg-transparent lg:px-2 lg:text-xs"
                   >
                     {[1, 2, 3, 4, 5, 6, 7, 10, 14].map((n) => (
                       <option key={n} value={n}>
-                        {n} night{n === 1 ? '' : 's'}
+                        {n} nt{n === 1 ? '' : 's'}
                       </option>
                     ))}
                   </select>
-                </>
+                </div>
               ) : (
                 <select
                   aria-label="Select trip month"
                   value={query.month}
                   onChange={(e) => onQueryChange({ ...query, month: Number(e.target.value) })}
-                  className="h-9 min-w-[130px] rounded-lg border border-transparent bg-transparent px-2 text-xs font-medium text-ink hover:bg-subtle focus:border-line focus:bg-surface cursor-pointer"
+                  className="h-10 w-full rounded-lg border border-line-soft bg-subtle/60 px-2.5 text-[15px] font-medium text-ink hover:bg-subtle focus:border-line focus:bg-surface cursor-pointer lg:h-9 lg:min-w-[140px] lg:border-transparent lg:bg-transparent lg:px-2 lg:text-xs"
                 >
                   {MONTHS.map((m, i) => (
                     <option key={m} value={i}>
@@ -1064,60 +1064,65 @@ export function FindSpotView({
               )}
             </div>
 
-            {/* Max Drive */}
-            <div className="flex items-center justify-between gap-2 px-2 py-0.5 lg:px-3">
-              <span className="text-[11px] font-medium text-faint whitespace-nowrap">Drive</span>
-              <select
-                aria-label="Max drive from Durham"
-                value={query.maxDrive}
-                onChange={(e) => onQueryChange({ ...query, maxDrive: Number(e.target.value) })}
-                className="h-9 rounded-lg border border-transparent bg-transparent px-2 text-xs font-semibold text-ink hover:bg-subtle focus:border-line focus:bg-surface cursor-pointer"
-              >
-                {DRIVE_OPTIONS.map((hrs) => (
-                  <option key={hrs} value={hrs}>
-                    ≤ {hrs} hrs
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Site / Rig requirements */}
-            <div className="flex flex-1 items-center gap-1.5 px-2 py-0.5 lg:px-3">
-              <span className="text-[11px] font-medium text-faint whitespace-nowrap">Site</span>
-              <select
-                aria-label="Select site requirements"
-                value={query.activeRigId}
-                onChange={(e) => onQueryChange({ ...query, activeRigId: e.target.value })}
-                className="h-9 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-xs font-medium text-ink hover:bg-subtle focus:border-line focus:bg-surface cursor-pointer"
-              >
-                {rigPresets.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-              {activeRig.isCustom && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDeleteRigPreset(activeRig.id);
-                    onQueryChange({ ...query, activeRigId: 'any' });
-                  }}
-                  aria-label={`Delete preset ${activeRig.name}`}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-red-600 hover:bg-red-500/10 dark:text-red-400 cursor-pointer shrink-0"
+            {/* Drive + Site (balanced 2-column row on mobile, inline divided on desktop) */}
+            <div className="grid grid-cols-[104px_minmax(0,1fr)] gap-2 py-2.5 lg:contents">
+              {/* Max Drive */}
+              <div className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-1.5 lg:px-3">
+                <span className="text-[11px] font-medium text-faint whitespace-nowrap">Drive</span>
+                <select
+                  aria-label="Max drive from Durham"
+                  value={query.maxDrive}
+                  onChange={(e) => onQueryChange({ ...query, maxDrive: Number(e.target.value) })}
+                  className="h-10 w-full rounded-lg border border-line-soft bg-subtle/60 px-2 text-[15px] font-semibold text-ink hover:bg-subtle focus:border-line focus:bg-surface cursor-pointer lg:h-9 lg:w-auto lg:border-transparent lg:bg-transparent lg:text-xs"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              )}
+                  {DRIVE_OPTIONS.map((hrs) => (
+                    <option key={hrs} value={hrs}>
+                      ≤ {hrs} hrs
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Site / Rig requirements */}
+              <div className="flex min-w-0 flex-col gap-1 lg:flex-1 lg:flex-row lg:items-center lg:gap-1.5 lg:px-3">
+                <span className="text-[11px] font-medium text-faint whitespace-nowrap">Site</span>
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <select
+                    aria-label="Select site requirements"
+                    value={query.activeRigId}
+                    onChange={(e) => onQueryChange({ ...query, activeRigId: e.target.value })}
+                    className="h-10 min-w-0 flex-1 rounded-lg border border-line-soft bg-subtle/60 px-2.5 text-[15px] font-medium text-ink hover:bg-subtle focus:border-line focus:bg-surface cursor-pointer lg:h-9 lg:border-transparent lg:bg-transparent lg:px-2 lg:text-xs"
+                  >
+                    {rigPresets.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                  {activeRig.isCustom && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDeleteRigPreset(activeRig.id);
+                        onQueryChange({ ...query, activeRigId: 'any' });
+                      }}
+                      aria-label={`Delete preset ${activeRig.name}`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-md text-red-600 hover:bg-red-500/10 dark:text-red-400 cursor-pointer shrink-0 lg:h-8 lg:w-8"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
 
             {/* Filters toggle + Reset */}
-            <div className="flex items-center justify-end gap-2 px-1.5 py-0.5 lg:pl-3">
+            <div className="flex items-center gap-2 pt-2.5 lg:justify-end lg:pt-0 lg:pl-3">
               <button
                 type="button"
                 onClick={() => setFiltersOpen((v) => !v)}
                 aria-expanded={filtersOpen}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                className={`inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors lg:h-9 lg:flex-none lg:text-xs ${
                   filtersOpen || secondaryFilterCount > 0
                     ? 'border-forest/45 bg-forest/10 text-forest'
                     : 'border-line bg-surface text-ink hover:bg-subtle'
@@ -1134,10 +1139,10 @@ export function FindSpotView({
                   type="button"
                   onClick={resetTripQuery}
                   title="Reset trip filters"
-                  className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted hover:bg-subtle hover:text-ink whitespace-nowrap cursor-pointer"
+                  className="inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-line px-3 text-sm font-medium text-muted hover:bg-subtle hover:text-ink whitespace-nowrap cursor-pointer lg:h-9 lg:border-transparent lg:px-2 lg:text-xs"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Reset</span>
+                  <span>Reset</span>
                 </button>
               )}
             </div>
@@ -1413,31 +1418,33 @@ export function FindSpotView({
           )}
         </div>
 
-        {/* Always-visible Activities strip with Require-all right beside toggles */}
-        <div className="flex flex-wrap items-center gap-1.5 px-0.5">
-          {ALL_ACTIVITIES.map((act) => {
-            const active = query.activities.includes(act);
-            return (
-              <button
-                key={act}
-                type="button"
-                aria-pressed={active}
-                onClick={() => toggleActivity(act)}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                  active
-                    ? 'border-forest/45 bg-forest/12 text-forest font-semibold'
-                    : 'border-line bg-surface text-muted hover:bg-subtle hover:text-ink'
-                }`}
-              >
-                {active && <Check className="h-3 w-3 shrink-0" />}
-                {ACTIVITY_META[act].label}
-              </button>
-            );
-          })}
+        {/* Always-visible Activities strip: single swipeable row on phones, wrapped on desktop */}
+        <div className="space-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5 sm:space-y-0 sm:px-0.5">
+          <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+            {ALL_ACTIVITIES.map((act) => {
+              const active = query.activities.includes(act);
+              return (
+                <button
+                  key={act}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleActivity(act)}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? 'border-forest/45 bg-forest/12 text-forest font-semibold'
+                      : 'border-line bg-surface text-muted hover:bg-subtle hover:text-ink'
+                  }`}
+                >
+                  {active && <Check className="h-3 w-3 shrink-0" />}
+                  {ACTIVITY_META[act].label}
+                </button>
+              );
+            })}
+          </div>
 
           {query.activities.length > 0 && (
-            <>
-              <span className="mx-1 hidden h-4 w-px bg-line sm:inline-block" aria-hidden="true" />
+            <div className="flex items-center gap-3 px-0.5 sm:px-0">
+              <span className="hidden h-4 w-px bg-line sm:inline-block" aria-hidden="true" />
               <label className="inline-flex items-center gap-1.5 text-xs font-medium text-ink cursor-pointer whitespace-nowrap">
                 <input
                   type="checkbox"
@@ -1458,11 +1465,11 @@ export function FindSpotView({
                     requireAllActivities: false,
                   })
                 }
-                className="ml-1 text-xs text-muted underline decoration-line underline-offset-2 hover:text-ink cursor-pointer"
+                className="text-xs text-muted underline decoration-line underline-offset-2 hover:text-ink cursor-pointer"
               >
                 Clear
               </button>
-            </>
+            </div>
           )}
 
           <span className="ml-auto hidden text-xs text-faint tabular-nums md:inline">
@@ -1471,8 +1478,8 @@ export function FindSpotView({
         </div>
       </section>
 
-      {/* Clean Single-Row Results Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-3.5">
+      {/* Clean Results Toolbar (balanced 2-row stack on mobile, single row on desktop) */}
+      <div className="flex flex-col gap-3 border-t border-line-soft pt-3.5 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 text-sm text-ink">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="font-semibold tabular-nums">
@@ -1505,6 +1512,9 @@ export function FindSpotView({
               </span>
             )}
           </div>
+          <p className="mt-0.5 text-[11px] text-faint tabular-nums md:hidden">
+            {windowLabel} · ≤ {maxH}° / ≥ {minL}°
+          </p>
           {apiStatus?.configured && availNotice && (
             <p className="mt-0.5 text-xs text-muted">{availNotice}</p>
           )}
@@ -1523,99 +1533,111 @@ export function FindSpotView({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => void handleCheckAvailability()}
-            disabled={checkingAvail || bestMatches.length + goodMatches.length === 0 || apiStatus?.configured === false}
-            title={
-              apiStatus?.configured === false
-                ? 'Add CAMPFLARE_API_KEY in server secrets to enable live checks'
-                : 'Check live openings across all matching campgrounds'
-            }
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest px-3 text-xs font-semibold text-forest-ink hover:opacity-90 disabled:opacity-45 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
-          >
-            {checkingAvail ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Calendar className="h-3.5 w-3.5" />
-            )}
-            {checkingAvail
-              ? availProgress && availProgress.total > 50
-                ? `Checking ${availProgress.done}/${availProgress.total}…`
-                : 'Checking…'
-              : 'Check availability'}
-          </button>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center lg:shrink-0">
+          {/* Primary live availability buttons */}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <button
+              type="button"
+              onClick={() => void handleCheckAvailability()}
+              disabled={checkingAvail || bestMatches.length + goodMatches.length === 0 || apiStatus?.configured === false}
+              title={
+                apiStatus?.configured === false
+                  ? 'Add CAMPFLARE_API_KEY in server secrets to enable live checks'
+                  : 'Check live openings across all matching campgrounds'
+              }
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-forest px-3 text-xs font-semibold text-forest-ink hover:opacity-90 disabled:opacity-45 whitespace-nowrap cursor-pointer transition-opacity sm:h-9"
+            >
+              {checkingAvail ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              ) : (
+                <Calendar className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span className="truncate">
+                {checkingAvail
+                  ? availProgress && availProgress.total > 50
+                    ? `${availProgress.done}/${availProgress.total}…`
+                    : 'Checking…'
+                  : 'Check availability'}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={handleToggleOnlyAvailable}
-            disabled={bestMatches.length + goodMatches.length === 0 || apiStatus?.configured === false}
-            aria-pressed={onlyAvailable}
-            title="Search all matching campgrounds and show only parks with open sites"
-            className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-45 ${
-              onlyAvailable
-                ? 'border-forest/45 bg-forest/12 font-semibold text-forest'
-                : 'border-line bg-surface font-medium text-ink hover:bg-subtle'
-            }`}
-          >
-            {onlyAvailable && <Check className="h-3.5 w-3.5" />}
-            Only available
-          </button>
-
-          <select
-            aria-label="Sort campgrounds"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-            className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink hover:bg-subtle cursor-pointer"
-          >
-            <option value="best">Sort: Best match</option>
-            <option value="temp">Sort: Temperature</option>
-            <option value="activities">Sort: Activities</option>
-            <option value="drive">Sort: Closest</option>
-            <option value="price">Sort: Lowest price</option>
-            <option value="cell">Sort: Best cell</option>
-            <option value="rvmax">Sort: Largest RV</option>
-          </select>
-
-          <div
-            role="group"
-            aria-label="Results layout"
-            className="inline-flex h-9 items-center rounded-lg border border-line bg-surface p-0.5 text-xs"
-          >
-            {(
-              [
-                { key: 'split', label: 'Split', icon: Columns2, desktopOnly: true },
-                { key: 'list', label: 'List', icon: LayoutGrid, desktopOnly: false },
-                { key: 'map', label: 'Map', icon: MapIcon, desktopOnly: false },
-              ] as const
-            ).map(({ key, label, icon: Icon, desktopOnly }) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setLayoutMode(key)}
-                className={`${desktopOnly ? 'hidden lg:inline-flex' : 'inline-flex'} h-7 items-center gap-1.5 rounded-md px-2.5 font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                  layoutMode === key
-                    ? 'bg-subtle text-ink'
-                    : key === 'list' && layoutMode === 'split'
-                    ? 'bg-subtle text-ink lg:bg-transparent lg:text-muted lg:hover:text-ink'
-                    : 'text-muted hover:text-ink'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {label}
-              </button>
-            ))}
+            <button
+              type="button"
+              onClick={handleToggleOnlyAvailable}
+              disabled={bestMatches.length + goodMatches.length === 0 || apiStatus?.configured === false}
+              aria-pressed={onlyAvailable}
+              title="Search all matching campgrounds and show only parks with open sites"
+              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs whitespace-nowrap cursor-pointer transition-colors disabled:opacity-45 sm:h-9 ${
+                onlyAvailable
+                  ? 'border-forest/45 bg-forest/12 font-semibold text-forest'
+                  : 'border-line bg-surface font-medium text-ink hover:bg-subtle'
+              }`}
+            >
+              {onlyAvailable && <Check className="h-3.5 w-3.5 shrink-0" />}
+              Only available
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setAlertPark(null)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-          >
-            <Bell className="h-3.5 w-3.5" />
-            Alerts{savedAlerts.length > 0 ? ` (${savedAlerts.length})` : ''}
-          </button>
+          {/* Sort + Layout + Alerts */}
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Sort campgrounds"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 text-[14px] font-medium text-ink hover:bg-subtle cursor-pointer sm:flex-none sm:text-xs"
+            >
+              <option value="best">Sort: Best match</option>
+              <option value="temp">Sort: Temperature</option>
+              <option value="activities">Sort: Activities</option>
+              <option value="drive">Sort: Closest</option>
+              <option value="price">Sort: Lowest price</option>
+              <option value="cell">Sort: Best cell</option>
+              <option value="rvmax">Sort: Largest RV</option>
+            </select>
+
+            <div
+              role="group"
+              aria-label="Results layout"
+              className="inline-flex h-9 items-center rounded-lg border border-line bg-surface p-0.5 text-xs shrink-0"
+            >
+              {(
+                [
+                  { key: 'split', label: 'Split', icon: Columns2, desktopOnly: true },
+                  { key: 'list', label: 'List', icon: LayoutGrid, desktopOnly: false },
+                  { key: 'map', label: 'Map', icon: MapIcon, desktopOnly: false },
+                ] as const
+              ).map(({ key, label, icon: Icon, desktopOnly }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setLayoutMode(key)}
+                  className={`${desktopOnly ? 'hidden lg:inline-flex' : 'inline-flex'} h-7 items-center gap-1 rounded-md px-2 font-medium whitespace-nowrap cursor-pointer transition-colors sm:gap-1.5 sm:px-2.5 ${
+                    layoutMode === key
+                      ? 'bg-subtle text-ink'
+                      : key === 'list' && layoutMode === 'split'
+                      ? 'bg-subtle text-ink lg:bg-transparent lg:text-muted lg:hover:text-ink'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAlertPark(null)}
+              aria-label={`Alerts${savedAlerts.length > 0 ? ` (${savedAlerts.length})` : ''}`}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink hover:bg-subtle whitespace-nowrap shrink-0 cursor-pointer transition-colors sm:px-3"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Alerts</span>
+              {savedAlerts.length > 0 && (
+                <span className="font-mono tabular-nums">{savedAlerts.length}</span>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1914,7 +1936,7 @@ export function FindSpotView({
         <button
           type="button"
           onClick={() => setLayoutMode((prev) => (prev === 'map' ? 'list' : 'map'))}
-          className="fixed bottom-20 right-4 z-30 inline-flex h-11 items-center gap-2 rounded-full bg-forest px-4 text-sm font-semibold text-forest-ink shadow-lg hover:opacity-95 cursor-pointer lg:hidden"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 inline-flex h-10 items-center gap-2 rounded-full bg-forest px-4 text-sm font-semibold text-forest-ink shadow-lg hover:opacity-95 cursor-pointer lg:hidden"
         >
           {layoutMode === 'map' ? (
             <>
